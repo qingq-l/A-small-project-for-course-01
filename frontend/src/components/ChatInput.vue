@@ -1,0 +1,76 @@
+<template>
+  <div class="chat-input-container">
+    <div class="quick-options">
+      <div
+        v-for="(option, index) in quickOptions"
+        :key="index"
+        class="option-chip"
+        @click="$emit('useOption', option.command)"
+      >
+        <el-icon class="chip-icon"><component :is="option.icon || 'Star'" /></el-icon>
+        {{ option.label }}
+        <el-icon class="delete-chip-icon" @click.stop="$emit('removeOption', index)"><Close /></el-icon>
+      </div>
+      <div class="option-chip add-custom-chip" @click="$emit('showAdd')">
+        <el-icon class="chip-icon"><Plus /></el-icon>自定义指令
+      </div>
+    </div>
+
+    <div class="chat-input-wrapper">
+      <div class="chat-input-area cyber-input-box">
+        <el-input
+          :model-value="modelValue"
+          @update:model-value="$emit('update:modelValue', $event)"
+          type="textarea"
+          :rows="2"
+          :placeholder="placeholder"
+          resize="none"
+          class="custom-input"
+          @keydown.enter.prevent="$emit('send')"
+        />
+        <el-button
+          type="primary"
+          class="send-btn"
+          :disabled="!modelValue.trim() || disabled"
+          @click="$emit('send')"
+        >
+          <el-icon><Promotion /></el-icon>
+        </el-button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+defineProps({
+  modelValue: { type: String, default: '' },
+  quickOptions: { type: Array, default: () => [] },
+  placeholder: { type: String, default: '输入您的问题...' },
+  disabled: { type: Boolean, default: false }
+})
+
+defineEmits(['update:modelValue', 'send', 'useOption', 'removeOption', 'showAdd'])
+</script>
+
+<style scoped>
+.chat-input-container { flex-shrink: 0; display: flex; flex-direction: column; padding-top: 10px; }
+.quick-options { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 24px 10px 24px; }
+.option-chip { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 20px; padding: 6px 14px; font-size: 13px; color: #475569; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; transition: all 0.2s; box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
+.option-chip:hover { background: #f0f7ff; color: #409eff; border-color: #b3d8ff; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(64,158,255,0.1); }
+.add-custom-chip { border-style: dashed !important; color: #86909c !important; background: transparent !important; }
+.add-custom-chip:hover { border-color: #409eff !important; color: #409eff !important; background: #f0f7ff !important; }
+.chip-icon { font-size: 14px; }
+.delete-chip-icon { margin-left: 4px; font-size: 14px; color: #a8abb2; border-radius: 50%; padding: 2px; transition: all 0.2s; }
+.delete-chip-icon:hover { background-color: #f56c6c; color: #ffffff; transform: scale(1.1); }
+
+.chat-input-wrapper { padding: 0 20px 20px 20px; position: relative; flex-shrink: 0; border-top: 1px solid rgba(0,0,0,0.03); }
+.chat-input-wrapper::before { content: ''; position: absolute; top: -30px; left: 30px; width: 150px; height: 80px; background: radial-gradient(circle, rgba(114, 46, 209, 0.04) 0%, rgba(255,255,255,0) 70%); border-radius: 50%; pointer-events: none; z-index: 0; }
+.chat-input-area { position: relative; z-index: 1; background-color: #ffffff; border-radius: 12px; padding: 8px 12px; border: 1px solid #f1f5f9; display: flex; align-items: flex-end; gap: 12px; box-shadow: 0 8px 20px -10px rgba(0,0,0,0.05); transition: all 0.3s; }
+.chat-input-area:focus-within { border-color: #c6e2ff; box-shadow: 0 10px 30px -10px rgba(64, 158, 255, 0.12); }
+.custom-input { flex: 1; }
+.custom-input :deep(.el-textarea__inner) { background-color: transparent; border: none; border-radius: 0; box-shadow: none !important; font-size: 14px; padding: 8px 0; color: #0f172a; line-height: 1.6; }
+.custom-input :deep(.el-textarea__inner::-webkit-scrollbar) { width: 0; }
+
+.send-btn { height: 40px; width: 40px; border-radius: 8px; padding: 0; font-size: 20px; border: none; background: linear-gradient(135deg, #334155 0%, #1d2129 100%); transition: all 0.3s; }
+.send-btn:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15, 23, 42, 0.2); }
+</style>

@@ -17,13 +17,15 @@
 - **HTTP**: Axios
 - **状态管理**: 暂用 `ref()` + `localStorage`，按需引入 Pinia
 - **路由**: 暂用 `el-tabs`，按需引入 Vue Router
-- **图表**: ECharts（需新增）
-- **报告导出**: html2canvas + jsPDF（需新增）
+- **图表**: ECharts（已封装为 EChart.vue 组件）
+- **报告导出**: html2canvas + jsPDF（待开发）
 
-### 后端（待开发）
-- **框架**: Flask (Python) 或 Express (Node.js)
-- **数据库**: SQLite 或 JSON 文件存储
-- **数据处理**: Pandas (Python) 或 JS 内置统计
+### 后端（已搭建）
+- **框架**: FastAPI (Python)
+- **数据库**: SQLite（通过 SQLAlchemy ORM）
+- **数据处理**: Pandas（数据聚合、统计分析）
+- **文件处理**: openpyxl / python-multipart（Excel/CSV 上传解析）
+- **对话分析**: 关键词规则匹配 + 意图识别（非 LLM）
 
 ---
 
@@ -34,19 +36,29 @@ project/
   frontend/               # 前端项目
     src/
       assets/             # 静态资源
-      components/         # 公共组件（新增图表卡片等）
+      components/         # 公共组件（ChatInput, EChart, SideBar）
       views/              # 页面视图
-        DocChatView.vue   # 改造为：对话分析助手（主页面）
-        DashboardView.vue # 新增：数据可视化看板
-        DataManageView.vue# 新增：数据管理（上传、预览、字段映射）
-        HistoryView.vue   # 改造：历史记录与报告导出
-      composables/        # 组合式函数（新增）
-      stores/             # Pinia 状态管理（新增）
-      utils/              # 工具函数
-      App.vue             # 根组件（更新导航）
-      main.js             # 入口
-      router/             # Vue Router（新增）
-  backend/                # 后端项目（待创建）
+        ChatAnalysisView.vue # 对话分析助手（主页面）
+        DashboardView.vue    # 数据可视化看板
+        DataManageView.vue   # 数据管理（上传、预览、字段映射）
+        HistoryView.vue      # 历史记录与报告导出
+      composables/        # 组合式函数（usePromptChips）
+      stores/             # Pinia 状态管理
+      utils/              # 工具函数（sampleData）
+      App.vue             # 根组件（SideBar + el-tabs 布局）
+      main.js             # 入口（注册 Pinia、Element Plus）
+    vite.config.js        # Vite 配置（含 /api 代理）
+  backend/                # 后端项目
+    app/
+      main.py             # FastAPI 入口，CORS 配置
+      config.py           # 环境变量配置
+      database.py         # SQLAlchemy 引擎和 Session
+      models.py           # 数据库模型（3张表）
+      schemas.py          # Pydantic 请求/响应模型
+      routers/            # API 路由（data, dashboard, chat）
+      services/           # 业务逻辑（data_service, analysis_service, chat_service）
+    requirements.txt
+    .env / .env.example
   docs/                   # AI 协作记录与项目文档
 ```
 
@@ -60,6 +72,13 @@ project/
 - 函数/变量：camelCase
 - CSS 类名：kebab-case，优先使用 Element Plus 主题变量
 - 优先复用现有样式，保持视觉一致性
+
+### 配置与代码分离
+- 环境变量、密钥、API 地址等禁止写死在代码中
+- 后端使用 `.env` 文件 + `python-dotenv` 管理配置，`.env` 加入 `.gitignore`
+- 前端环境变量使用 Vite 的 `import.meta.env.VITE_*` 前缀
+- 数据库路径、端口号等可变参数统一从环境变量读取
+- 提供 `.env.example` 模板文件，说明各变量用途
 
 ### Vue 组件
 - 统一使用 `<script setup>` 语法
@@ -165,10 +184,10 @@ docs/
 
 ## 开发优先级
 
-1. **P0**: 对话分析助手（核心功能）+ 后端基础 API
-2. **P1**: 数据看板 + 数据管理（上传/样本数据）
-3. **P2**: 历史记录与报告导出
-4. **P3**: 系统增强功能（暗黑模式、语音输入等）
+1. **P0** ✅: 对话分析助手（核心功能）+ 后端基础 API + 前后端联调
+2. **P1** ✅: 数据看板 + 数据管理（上传/样本数据）+ 历史记录
+3. **P2**: 报告导出（PDF/长图生成）
+4. **P3**: 系统增强功能（暗黑模式、语音输入、实时数据模拟等）
 
 ---
 
@@ -180,12 +199,8 @@ cd frontend
 npm install
 npm run dev
 
-# 后端开发（待创建）
+# 后端开发
 cd backend
-# Python Flask
 pip install -r requirements.txt
-python app.py
-# 或 Node.js
-npm install
-npm start
+uvicorn app.main:app --reload --port 8000
 ```

@@ -1,0 +1,216 @@
+<template>
+  <div class="dashboard-view">
+    <div class="metrics-row">
+      <div class="metric-card premium-card" v-for="metric in metricIcons" :key="metric.label">
+        <div class="metric-icon" :style="{ background: metric.bgColor }">
+          <el-icon :size="24" :color="metric.color"><component :is="metric.icon" /></el-icon>
+        </div>
+        <div class="metric-info">
+          <div class="metric-value">{{ metric.value }}</div>
+          <div class="metric-label">{{ metric.label }}</div>
+        </div>
+        <div class="metric-change" :class="metric.trend">
+          {{ metric.change }}
+        </div>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-card premium-card trend-chart">
+        <div class="card-header">
+          <el-icon><TrendCharts /></el-icon>
+          <span>销售额趋势（日粒度）</span>
+          <div class="header-actions">
+            <el-tag size="small" effect="plain" class="period-tag" :class="{ active: trendPeriod === 'week' }" @click="trendPeriod = 'week'">近7天</el-tag>
+            <el-tag size="small" effect="plain" class="period-tag" :class="{ active: trendPeriod === 'month' }" @click="trendPeriod = 'month'">近30天</el-tag>
+          </div>
+        </div>
+        <div class="chart-body">
+          <EChart :option="trendOption" />
+        </div>
+      </div>
+
+      <div class="chart-card premium-card pie-chart">
+        <div class="card-header">
+          <el-icon><PieChart /></el-icon>
+          <span>品类销售占比</span>
+        </div>
+        <div class="chart-body">
+          <EChart :option="pieOption" />
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-row">
+      <div class="rank-card premium-card">
+        <div class="card-header">
+          <el-icon><Trophy /></el-icon>
+          <span>热销 Top10</span>
+        </div>
+        <div class="rank-list-wrapper">
+          <div class="rank-list" ref="rankListRef">
+            <div class="rank-item" v-for="(item, index) in displayProducts" :key="item.name + index">
+              <span class="rank-index" :class="{ 'top-3': item.rank <= 3 }">{{ item.rank }}</span>
+              <span class="rank-name">{{ item.name }}</span>
+              <div class="rank-bar-wrapper">
+                <div class="rank-bar" :style="{ width: item.percent + '%', background: item.rank <= 3 ? 'linear-gradient(90deg, #409eff, #722ed1)' : '#e2e8f0' }"></div>
+              </div>
+              <span class="rank-sales">{{ item.sales }} 件</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-card premium-card">
+        <div class="card-header">
+          <el-icon><Grid /></el-icon>
+          <span>数据明细</span>
+        </div>
+        <div class="table-body">
+          <el-table :data="tableData" stripe size="small" max-height="280" style="width: 100%" :default-sort="{ prop: 'quantity', order: 'descending' }">
+            <el-table-column prop="date" label="日期" width="110" />
+            <el-table-column prop="product" label="商品" min-width="130" />
+            <el-table-column prop="category" label="品类" width="90" />
+            <el-table-column prop="quantity" label="销量" width="70" sortable />
+            <el-table-column prop="amount" label="销售额" width="100" sortable :sort-method="(a, b) => a.raw_amount - b.raw_amount" />
+          </el-table>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import axios from 'axios'
+import EChart from '../components/EChart.vue'
+
+const trendPeriod = ref('week')
+const metrics = ref([])
+const trendData = ref({ dates: [], sales: [], orders: [] })
+const categoryData = ref([])
+const topProducts = ref([])
+const tableData = ref([])
+
+const iconMap = { '总销售额': 'Money', '总销量': 'ShoppingCart', '平均单价': 'PriceTag', '订单数': 'Tickets' }
+const colorMap = { '总销售额': '#409eff', '总销量': '#10b981', '平均单价': '#722ed1', '订单数': '#f59e0b' }
+
+const metricIcons = computed(() =>
+  metrics.value.map(m => ({
+    ...m,
+    icon: iconMap[m.label] || 'DataLine',
+    color: colorMap[m.label] || '#409eff',
+    bgColor: (colorMap[m.label] || '#409eff') + '1a'
+  }))
+)
+
+const trendOption = computed(() => ({
+  tooltip: { trigger: 'axis', backgroundColor: 'rgba(255,255,255,0.96)', borderColor: '#e2e8f0', textStyle: { color: '#1d2129', fontSize: 12 } },
+  legend: { data: ['销售额', '订单数'], bottom: 0, textStyle: { color: '#64748b', fontSize: 11 }, itemWidth: 16, itemHeight: 8 },
+  grid: { left: 50, right: 15, top: 15, bottom: 36 },
+  xAxis: { type: 'category', data: trendData.value.dates, axisLine: { lineStyle: { color: '#e2e8f0' } }, axisLabel: { color: '#94a3b8', fontSize: 11 } },
+  yAxis: [
+    { type: 'value', name: '销售额', axisLine: { show: false }, splitLine: { lineStyle: { color: '#f1f5f9' } }, axisLabel: { color: '#94a3b8', formatter: v => v >= 10000 ? (v / 10000).toFixed(1) + 'w' : v } },
+    { type: 'value', name: '订单数', axisLine: { show: false }, splitLine: { show: false }, axisLabel: { color: '#94a3b8' } }
+  ],
+  series: [
+    { name: '销售额', type: 'line', smooth: true, data: trendData.value.sales, lineStyle: { width: 3, color: '#409eff' }, itemStyle: { color: '#409eff' }, areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: 'rgba(64,158,255,0.25)' }, { offset: 1, color: 'rgba(64,158,255,0.02)' }] } }, symbol: 'circle', symbolSize: 6 },
+    { name: '订单数', type: 'line', smooth: true, yAxisIndex: 1, data: trendData.value.orders, lineStyle: { width: 2, color: '#722ed1', type: 'dashed' }, itemStyle: { color: '#722ed1' }, symbol: 'circle', symbolSize: 4 }
+  ]
+}))
+
+const pieOption = computed(() => ({
+  tooltip: { trigger: 'item', backgroundColor: 'rgba(255,255,255,0.96)', borderColor: '#e2e8f0', textStyle: { color: '#1d2129', fontSize: 12 }, formatter: '{b}: ¥{c} ({d}%)' },
+  legend: { bottom: 0, textStyle: { color: '#64748b', fontSize: 11 }, itemWidth: 12, itemHeight: 12, itemGap: 12 },
+  color: ['#409eff', '#10b981', '#f59e0b', '#722ed1', '#ef4444'],
+  series: [{ type: 'pie', radius: ['38%', '62%'], center: ['50%', '42%'], avoidLabelOverlap: true, itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 }, label: { show: true, formatter: '{d}%', fontSize: 11, color: '#475569' }, emphasis: { label: { show: true, fontSize: 13, fontWeight: 'bold' }, itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.15)' } }, data: categoryData.value }]
+}))
+
+const maxSales = computed(() => topProducts.value.length ? topProducts.value[0].sales : 1)
+const displayProducts = computed(() =>
+  topProducts.value.map((item, index) => ({
+    ...item, rank: index + 1,
+    percent: Math.round((item.sales / maxSales.value) * 100)
+  }))
+)
+
+let scrollTimer = null
+const rankListRef = ref(null)
+
+const fetchTrend = async () => {
+  try {
+    const { data } = await axios.get(`/api/dashboard/trend?period=${trendPeriod.value}`)
+    trendData.value = data
+  } catch (e) { console.error('趋势数据加载失败', e) }
+}
+
+watch(trendPeriod, fetchTrend)
+
+onMounted(async () => {
+  try {
+    const [metricsRes, trendRes, catRes, topRes, tableRes] = await Promise.all([
+      axios.get('/api/dashboard/metrics'),
+      axios.get(`/api/dashboard/trend?period=${trendPeriod.value}`),
+      axios.get('/api/dashboard/category'),
+      axios.get('/api/dashboard/top10'),
+      axios.get('/api/dashboard/table')
+    ])
+    metrics.value = metricsRes.data
+    trendData.value = trendRes.data
+    categoryData.value = catRes.data
+    topProducts.value = topRes.data
+    tableData.value = tableRes.data
+  } catch (e) {
+    console.error('看板数据加载失败', e)
+  }
+})
+
+onUnmounted(() => {
+  if (scrollTimer) clearInterval(scrollTimer)
+})
+</script>
+
+<style scoped>
+.dashboard-view { height: 100%; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+.dashboard-view::-webkit-scrollbar { width: 6px; }
+.dashboard-view::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 3px; }
+
+.premium-card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.03); }
+
+.metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; flex-shrink: 0; }
+.metric-card { display: flex; align-items: center; padding: 20px; gap: 14px; transition: all 0.2s; }
+.metric-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.06); }
+.metric-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.metric-info { flex: 1; }
+.metric-value { font-size: 22px; font-weight: 800; color: #1d2129; }
+.metric-label { font-size: 13px; color: #64748b; margin-top: 2px; }
+.metric-change { font-size: 13px; font-weight: 600; padding: 4px 8px; border-radius: 8px; }
+.metric-change.up { color: #10b981; background: rgba(16,185,129,0.1); }
+.metric-change.down { color: #f56c6c; background: rgba(245,108,108,0.1); }
+
+.charts-row { display: flex; gap: 16px; height: 340px; flex-shrink: 0; }
+.chart-card { display: flex; flex-direction: column; overflow: hidden; }
+.trend-chart { flex: 2; }
+.pie-chart { flex: 1; }
+.card-header { display: flex; align-items: center; gap: 8px; padding: 16px 20px; font-size: 15px; font-weight: 700; color: #1d2129; border-bottom: 1px solid #f1f5f9; flex-shrink: 0; }
+.header-actions { margin-left: auto; display: flex; gap: 6px; }
+.period-tag { cursor: pointer; border-radius: 10px; font-size: 12px; transition: all 0.2s; }
+.period-tag.active { background: #409eff; color: #fff; border-color: #409eff; }
+.chart-body { flex: 1; min-height: 200px; padding: 8px; }
+
+.bottom-row { display: flex; gap: 16px; height: 340px; flex-shrink: 0; }
+.rank-card { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+.rank-list-wrapper { flex: 1; overflow-y: auto; padding: 8px 20px; }
+.rank-list-wrapper::-webkit-scrollbar { width: 3px; }
+.rank-list-wrapper::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.08); border-radius: 3px; }
+.rank-item { display: flex; align-items: center; padding: 8px 0; gap: 10px; }
+.rank-index { width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #94a3b8; background: #f1f5f9; flex-shrink: 0; }
+.rank-index.top-3 { background: linear-gradient(135deg, #409eff, #722ed1); color: #ffffff; }
+.rank-name { font-size: 13px; color: #2c3e50; width: 100px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-bar-wrapper { flex: 1; height: 8px; background: #f1f5f9; border-radius: 4px; overflow: hidden; }
+.rank-bar { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
+.rank-sales { font-size: 12px; font-weight: 600; color: #409eff; width: 60px; text-align: right; flex-shrink: 0; }
+
+.table-card { flex: 2; overflow: hidden; display: flex; flex-direction: column; }
+.table-body { flex: 1; padding: 12px 16px; }
+</style>

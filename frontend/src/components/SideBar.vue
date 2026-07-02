@@ -19,7 +19,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-value">{{ stats.dataUpdated }}</div>
-        <div class="stat-label">数据更新</div>
+        <div class="stat-label">最新日期</div>
       </div>
     </div>
 
@@ -37,15 +37,48 @@
 </template>
 
 <script setup>
-import { reactive } from 'vue'
+import { reactive, onMounted, onUnmounted } from 'vue'
+import axios from 'axios'
 import { useTheme } from '../composables/useTheme'
 
 const { theme, toggleTheme } = useTheme()
 
 const stats = reactive({
-  totalProducts: '128',
-  totalOrders: '2,456',
-  dataUpdated: '今日'
+  totalProducts: '-',
+  totalOrders: '-',
+  dataUpdated: '-'
+})
+
+const fetchStats = async () => {
+  try {
+    const { data } = await axios.get('/api/data/status')
+    if (data.loaded) {
+      stats.totalProducts = String(data.product_count)
+      stats.totalOrders = String(data.total_records)
+      stats.dataUpdated = data.latest_date || '-'
+    } else {
+      stats.totalProducts = '0'
+      stats.totalOrders = '0'
+      stats.dataUpdated = '无数据'
+    }
+  } catch {
+    stats.totalProducts = '-'
+    stats.totalOrders = '-'
+    stats.dataUpdated = '-'
+  }
+}
+
+let timer = null
+const onDataChanged = () => fetchStats()
+
+onMounted(() => {
+  fetchStats()
+  timer = setInterval(fetchStats, 15000)
+  window.addEventListener('data-changed', onDataChanged)
+})
+onUnmounted(() => {
+  if (timer) clearInterval(timer)
+  window.removeEventListener('data-changed', onDataChanged)
 })
 </script>
 

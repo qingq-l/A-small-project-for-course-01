@@ -29,6 +29,14 @@
           @keydown.enter.prevent="$emit('send')"
         />
         <el-button
+          v-if="speechSupported"
+          :class="['voice-btn', { recording: isRecording }]"
+          @click="toggleVoice"
+          :title="isRecording ? '点击停止录音' : '点击开始语音输入'"
+        >
+          <el-icon><Microphone /></el-icon>
+        </el-button>
+        <el-button
           type="primary"
           class="send-btn"
           :disabled="!modelValue.trim() || disabled"
@@ -42,14 +50,89 @@
 </template>
 
 <script setup>
-defineProps({
+import { ref, onBeforeUnmount } from 'vue'
+
+const props = defineProps({
   modelValue: { type: String, default: '' },
   quickOptions: { type: Array, default: () => [] },
   placeholder: { type: String, default: '输入您的问题...' },
   disabled: { type: Boolean, default: false }
 })
 
-defineEmits(['update:modelValue', 'send', 'useOption', 'removeOption', 'showAdd'])
+const emit = defineEmits(['update:modelValue', 'send', 'useOption', 'removeOption', 'showAdd'])
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+const speechSupported = ref(!!SpeechRecognition)
+
+let recognition = null
+const isRecording = ref(false)
+let manualStop = false
+
+if (speechSupported.value) {
+  recognition = new SpeechRecognition()
+  recognition.lang = 'zh-CN'
+  recognition.continuous = true
+  recognition.interimResults = true
+
+  let baseText = ''
+
+  recognition.onstart = () => {
+    baseText = props.modelValue
+  }
+
+  recognition.onresult = (event) => {
+    let finalAdd = ''
+    let interim = ''
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const transcript = event.results[i][0].transcript
+      if (event.results[i].isFinal) {
+        finalAdd += transcript
+      } else {
+        interim += transcript
+      }
+    }
+    if (finalAdd) {
+      baseText += finalAdd
+    }
+    emit('update:modelValue', baseText + interim)
+  }
+
+  recognition.onerror = (event) => {
+    if (event.error !== 'aborted' && event.error !== 'no-speech') {
+      console.warn('语音识别错误:', event.error)
+    }
+    isRecording.value = false
+  }
+
+  recognition.onend = () => {
+    if (!manualStop && isRecording.value) {
+      try { recognition.start() } catch { isRecording.value = false }
+    } else {
+      isRecording.value = false
+    }
+  }
+}
+
+const toggleVoice = () => {
+  if (!recognition) return
+  if (isRecording.value) {
+    manualStop = true
+    recognition.stop()
+    isRecording.value = false
+  } else {
+    manualStop = false
+    try {
+      recognition.start()
+      isRecording.value = true
+    } catch (e) {
+      console.warn('语音识别启动失败:', e)
+    }
+  }
+}
+
+onBeforeUnmount(() => {
+  if (recognition) recognition.abort()
+})
 </script>
 
 <style scoped>
@@ -73,4 +156,9 @@ defineEmits(['update:modelValue', 'send', 'useOption', 'removeOption', 'showAdd'
 
 .send-btn { height: 40px; width: 40px; border-radius: 8px; padding: 0; font-size: 20px; border: none; background: linear-gradient(135deg, #334155 0%, #1d2129 100%); transition: all 0.3s; }
 .send-btn:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15, 23, 42, 0.2); }
+
+.voice-btn { height: 40px; width: 40px; border-radius: 8px; padding: 0; font-size: 20px; border: 1px solid var(--border-light); background: var(--bg-input); color: var(--text-tertiary); transition: all 0.3s; }
+.voice-btn:hover { color: #409eff; border-color: #b3d8ff; transform: translateY(-2px); }
+.voice-btn.recording { color: #fff; background: #f56c6c; border-color: #f56c6c; animation: voicePulse 1.2s ease-in-out infinite; }
+@keyframes voicePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(245, 108, 108, 0.4); } 50% { box-shadow: 0 0 0 8px rgba(245, 108, 108, 0); } }
 </style>

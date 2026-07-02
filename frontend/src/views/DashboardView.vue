@@ -146,7 +146,7 @@ const fetchTrend = async () => {
 
 watch(trendPeriod, fetchTrend)
 
-onMounted(async () => {
+const fetchAll = async () => {
   try {
     const [metricsRes, trendRes, catRes, topRes, tableRes] = await Promise.all([
       axios.get('/api/dashboard/metrics'),
@@ -163,10 +163,18 @@ onMounted(async () => {
   } catch (e) {
     console.error('看板数据加载失败', e)
   }
+}
+
+const onDataChanged = () => fetchAll()
+
+onMounted(() => {
+  fetchAll()
+  window.addEventListener('data-changed', onDataChanged)
 })
 
 onUnmounted(() => {
   if (scrollTimer) clearInterval(scrollTimer)
+  window.removeEventListener('data-changed', onDataChanged)
 })
 </script>
 

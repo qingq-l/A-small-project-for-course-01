@@ -83,6 +83,27 @@ AI 在实现 CSS 布局时容易忽略 `overflow` 属性的传递链。flex 布�
 
 ---
 
+## 2026-07-02 | 语音输入：无法停止与文字重复
+
+#### AI 建议内容
+实现 Web Speech API 语音识别时，使用 `continuous: true` + `interimResults: true`，在 `onresult` 中将识别结果追加到 `modelValue`，在 `onend` 中设置 `isRecording = false`。
+
+#### 评估
+- **优点**：基本功能可用，中文识别准确率尚可，UI 反馈清晰
+- **不足**：
+  1. `continuous` 模式下浏览器会自动重启识别，`onend` 触发后又被重启，导致无法通过按钮停止
+  2. `interimResults` 是累积性的，每次 `onresult` 将中间结果叠加到已有文本上，造成大量重复
+
+#### 纠正/改进
+开发者手动测试后发现问题，AI 修复：
+1. 添加 `manualStop` 标志区分手动停止和浏览器自动重启
+2. 引入 `baseText` 基线文本，中间结果替换而非叠加
+
+#### 反思
+Web Speech API 的 `continuous` 和 `interimResults` 行为与直觉不同。`continuous` 下 `onend` 不代表用户想停止，`interimResults` 每次事件包含的是当前短语的完整中间结果而非增量。AI 在实现 Web API 时应更仔细地查阅文档中的边界行为，而非仅按表面逻辑编码。
+
+---
+
 <!-- 
 重点记录以下场景：
 1. AI 给出错误或有缺陷的建议时

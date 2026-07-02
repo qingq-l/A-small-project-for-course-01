@@ -73,6 +73,30 @@
 
 ---
 
+## ADR-004: 暗黑模式实现方案——CSS 自定义属性
+
+### 状态
+已采纳
+
+### 背景
+系统需要支持亮色/暗色主题切换，涉及 8 个组件、大量硬编码颜色值。可选方案：SCSS Mixin、CSS-in-JS 动态注入、CSS 自定义属性（CSS Variables）。
+
+### 决策
+使用 CSS 自定义属性（CSS Variables）+ Element Plus 内置 `html.dark` 暗黑模式。在 `:root` 和 `html.dark` 下定义两套变量值，组件中用变量替代硬编码颜色。
+
+### 理由
+- CSS Variables 原生支持，无需额外构建工具
+- Element Plus 已提供 `html.dark` 下的组件暗黑样式，只需处理自定义部分
+- 变量集中管理在 `style.css`，修改一处全局生效
+- 切换主题只需 toggle `html` 的 `dark` class，性能开销极小
+- 支持 localStorage 持久化和系统偏好检测
+
+### 后果
+- 正面：维护成本低，扩展方便（未来可加更多主题），过渡动画自然
+- 负面：需逐个组件替换硬编码颜色，初始工作量较大；ECharts 图表配色需单独适配
+
+---
+
 <!-- 
 ADR 模板：
 ## ADR-NNN: 标题

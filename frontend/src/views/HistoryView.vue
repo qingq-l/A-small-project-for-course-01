@@ -91,40 +91,52 @@
       </div>
     </div>
 
-    <div class="report-panel premium-card" v-else>
+    <div class="report-panel premium-card">
       <div class="card-header">
         <el-icon><Document /></el-icon>
-        <span>报告生成</span>
+        <span>{{ selectedTemplate ? selectedTemplate.name : '报告生成' }}</span>
+        <el-button v-if="selectedTemplate" size="small" text @click="backToTemplates" style="margin-left: auto;">
+          <el-icon><Back /></el-icon>返回模板
+        </el-button>
       </div>
       <div class="report-body">
-        <div class="report-templates">
-          <div
-            class="template-card"
-            v-for="tpl in reportTemplates"
-            :key="tpl.name"
-            @click="selectTemplate(tpl)"
-          >
-            <el-icon :size="32" :color="tpl.color"><component :is="tpl.icon" /></el-icon>
-            <div class="template-info">
-              <div class="template-name">{{ tpl.name }}</div>
-              <div class="template-desc">{{ tpl.desc }}</div>
+        <template v-if="!selectedTemplate">
+          <div class="report-templates">
+            <div
+              class="template-card"
+              v-for="tpl in reportTemplates"
+              :key="tpl.name"
+              @click="selectTemplate(tpl)"
+            >
+              <el-icon :size="32" :color="tpl.color"><component :is="tpl.icon" /></el-icon>
+              <div class="template-info">
+                <div class="template-name">{{ tpl.name }}</div>
+                <div class="template-desc">{{ tpl.desc }}</div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="report-hint">
-          <el-icon><InfoFilled /></el-icon>
-          <span>点击左侧对话记录可查看详情消息</span>
-        </div>
+          <div class="report-hint">
+            <el-icon><InfoFilled /></el-icon>
+            <span>选择一个报告模板，系统将自动汇总数据并生成报告</span>
+          </div>
+        </template>
+
+        <template v-else>
+          <div class="report-preview-wrapper">
+            <ReportPreview
+              ref="reportPreviewRef"
+              :template-type="templateTypeMap[selectedTemplate.name]"
+              :session-messages="selectedSessionMessages"
+            />
+          </div>
+        </template>
 
         <div class="report-actions">
-          <el-button type="primary" plain disabled>
-            <el-icon><Document /></el-icon>生成报告
-          </el-button>
-          <el-button plain disabled>
+          <el-button type="primary" plain :disabled="!selectedTemplate" :loading="exporting" @click="handleExportPDF">
             <el-icon><Download /></el-icon>导出 PDF
           </el-button>
-          <el-button plain disabled>
+          <el-button plain :disabled="!selectedTemplate" :loading="exporting" @click="handleExportImage">
             <el-icon><Picture /></el-icon>导出长图
           </el-button>
         </div>
@@ -139,6 +151,8 @@ import axios from 'axios'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import EChart from '../components/EChart.vue'
+import ReportPreview from '../components/ReportPreview.vue'
+import { useReportExport } from '../composables/useReportExport'
 
 const searchQuery = ref('')
 const selectedSession = ref(null)
@@ -149,8 +163,19 @@ const messagesLoading = ref(false)
 const reportTemplates = ref([
   { name: '月度销售总结', desc: '汇总当月销售数据、趋势和排行', icon: 'Calendar', color: '#409eff' },
   { name: '商品分析报告', desc: '单品深度分析，含趋势和占比', icon: 'Goods', color: '#10b981' },
-  { name: '自定义报告', desc: '自由选择分析维度和时间范围', icon: 'Setting', color: '#722ed1' }
+  { name: '自定义报告', desc: '基于最近一次对话记录生成报告', icon: 'Setting', color: '#722ed1' }
 ])
+
+const templateTypeMap = {
+  '月度销售总结': 'monthly',
+  '商品分析报告': 'product',
+  '自定义报告': 'custom'
+}
+
+const selectedTemplate = ref(null)
+const reportPreviewRef = ref(null)
+const selectedSessionMessages = ref([])
+const { exporting, exportToPDF, exportToImage } = useReportExport()
 
 const filteredSessions = computed(() => {
   if (!searchQuery.value) return sessions.value
@@ -210,8 +235,35 @@ const deleteSession = async (index) => {
   }
 }
 
-const selectTemplate = (tpl) => {
-  // TODO: 选择模板后弹出配置面板
+const selectTemplate = async (tpl) => {
+  selectedTemplate.value = tpl
+  if (tpl.name === '自定义报告' && selectedSession.value) {
+    try {
+      const { data } = await axios.get(`/api/chat/sessions/${selectedSession.value.id}`)
+      selectedSessionMessages.value = data
+    } catch (e) {
+      selectedSessionMessages.value = []
+    }
+  }
+}
+
+const backToTemplates = () => {
+  selectedTemplate.value = null
+  selectedSessionMessages.value = []
+}
+
+const handleExportPDF = async () => {
+  const el = reportPreviewRef.value?.reportRef
+  if (!el) return ElMessage.warning('报告尚未生成完毕')
+  const success = await exportToPDF(el, selectedTemplate.value.name)
+  if (success) ElMessage.success('PDF 导出成功')
+}
+
+const handleExportImage = async () => {
+  const el = reportPreviewRef.value?.reportRef
+  if (!el) return ElMessage.warning('报告尚未生成完毕')
+  const success = await exportToImage(el, selectedTemplate.value.name)
+  if (success) ElMessage.success('长图导出成功')
 }
 
 onMounted(async () => {
@@ -227,9 +279,9 @@ onMounted(async () => {
 <style scoped>
 .history-view { height: 100%; display: flex; gap: 20px; }
 
-.premium-card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.03); display: flex; flex-direction: column; }
+.premium-card { background: var(--bg-card); backdrop-filter: blur(10px); border-radius: 16px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; transition: background 0.3s; }
 
-.card-header { display: flex; align-items: center; gap: 8px; padding: 16px 20px; font-size: 15px; font-weight: 700; color: #1d2129; border-bottom: 1px solid #f1f5f9; flex-shrink: 0; }
+.card-header { display: flex; align-items: center; gap: 8px; padding: 16px 20px; font-size: 15px; font-weight: 700; color: var(--text-primary); border-bottom: 1px solid var(--border-light); flex-shrink: 0; }
 .search-input { margin-left: auto; width: 200px; }
 
 .history-panel { width: 340px; flex-shrink: 0; overflow: hidden; }
@@ -238,11 +290,11 @@ onMounted(async () => {
 .history-list::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 4px; }
 
 .history-item { padding: 16px; border-radius: 12px; cursor: pointer; transition: all 0.2s; margin-bottom: 8px; border: 1px solid transparent; }
-.history-item:hover { background: #f8fafc; border-color: #e2e8f0; }
-.history-item.active { background: #f0f7ff; border-color: #b3d8ff; }
+.history-item:hover { background: var(--bg-hover); border-color: var(--border-color); }
+.history-item.active { background: var(--bg-tag); border-color: #b3d8ff; }
 
 .session-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-.session-title { font-size: 14px; font-weight: 700; color: #1d2129; }
+.session-title { font-size: 14px; font-weight: 700; color: var(--text-primary); }
 .session-actions { display: flex; gap: 6px; align-items: center; }
 .star-icon { font-size: 16px; color: #c0c4cc; cursor: pointer; transition: all 0.2s; }
 .star-icon.starred { color: #f59e0b; }
@@ -250,43 +302,47 @@ onMounted(async () => {
 .delete-icon { font-size: 14px; color: #c0c4cc; cursor: pointer; transition: all 0.2s; }
 .delete-icon:hover { color: #f56c6c; }
 
-.session-preview { font-size: 13px; color: #64748b; line-height: 1.5; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.session-meta { display: flex; gap: 12px; font-size: 12px; color: #94a3b8; }
+.session-preview { font-size: 13px; color: var(--text-muted); line-height: 1.5; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-meta { display: flex; gap: 12px; font-size: 12px; color: var(--text-placeholder); }
 
 .detail-panel { flex: 1; overflow: hidden; }
 .message-list { flex: 1; overflow-y: auto; padding: 16px; }
 .message-list::-webkit-scrollbar { width: 4px; }
 .message-list::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 4px; }
 
-.loading-state { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 40px 0; color: #94a3b8; }
+.loading-state { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 40px 0; color: var(--text-placeholder); }
 
 .msg-row { margin-bottom: 16px; }
 .msg-user { display: flex; flex-direction: column; align-items: flex-end; }
 .msg-ai { display: flex; flex-direction: column; align-items: flex-start; }
 
 .msg-bubble { max-width: 75%; padding: 12px 16px; border-radius: 12px; font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
-.msg-user .msg-bubble { background: linear-gradient(135deg, #334155, #0f172a); color: #fff; border-top-right-radius: 0; }
-.msg-ai .msg-bubble { background: #fff; border: 1px solid #f0f2f5; color: #2c3e50; border-top-left-radius: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+.msg-user .msg-bubble { background: var(--bubble-user-bg); color: #fff; border-top-right-radius: 0; }
+.msg-ai .msg-bubble { background: var(--bubble-ai-bg); border: 1px solid var(--bubble-ai-border); color: var(--text-secondary); border-top-left-radius: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
 
-.msg-time { font-size: 11px; color: #94a3b8; margin-top: 4px; padding: 0 4px; }
+.msg-time { font-size: 11px; color: var(--text-placeholder); margin-top: 4px; padding: 0 4px; }
 
-.chart-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; min-width: 350px; }
-.chart-title { display: flex; align-items: center; gap: 6px; padding: 10px 12px; font-size: 13px; font-weight: 600; color: #1d2129; border-bottom: 1px solid #f1f5f9; }
+.chart-card { background: var(--chart-card-bg); border: 1px solid var(--chart-card-border); border-radius: 8px; overflow: hidden; min-width: 350px; }
+.chart-title { display: flex; align-items: center; gap: 6px; padding: 10px 12px; font-size: 13px; font-weight: 600; color: var(--text-primary); border-bottom: 1px solid var(--border-light); }
 .chart-render { height: 220px; padding: 6px; }
 
 .report-panel { flex: 1; overflow: hidden; }
-.report-body { flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+.report-body { flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 20px; overflow: hidden; }
 
 .report-templates { display: flex; flex-direction: column; gap: 12px; }
-.template-card { display: flex; align-items: center; gap: 16px; padding: 16px; border: 1px solid #e2e8f0; border-radius: 12px; cursor: pointer; transition: all 0.2s; }
-.template-card:hover { border-color: #409eff; background: #f8fafc; transform: translateX(2px); }
-.template-name { font-size: 14px; font-weight: 700; color: #1d2129; }
-.template-desc { font-size: 12px; color: #64748b; margin-top: 2px; }
+.template-card { display: flex; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--border-color); border-radius: 12px; cursor: pointer; transition: all 0.2s; }
+.template-card:hover { border-color: #409eff; background: var(--bg-hover); transform: translateX(2px); }
+.template-name { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.template-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
-.report-hint { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: #f0f7ff; border-radius: 10px; font-size: 13px; color: #409eff; }
+.report-hint { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: var(--bg-tag); border-radius: 10px; font-size: 13px; color: #409eff; }
 
-.report-actions { display: flex; gap: 12px; margin-top: auto; padding-top: 16px; border-top: 1px solid #f1f5f9; }
+.report-actions { display: flex; gap: 12px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border-light); }
 
-.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 0; color: #94a3b8; }
+.report-preview-wrapper { flex: 1; overflow-y: auto; min-height: 0; }
+.report-preview-wrapper::-webkit-scrollbar { width: 4px; }
+.report-preview-wrapper::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 4px; }
+
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 0; color: var(--text-placeholder); }
 .empty-state p { margin: 12px 0 0 0; font-size: 14px; }
 </style>

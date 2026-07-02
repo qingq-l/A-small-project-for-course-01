@@ -140,28 +140,28 @@ const clearData = async () => {
 <style scoped>
 .data-manage-view { height: 100%; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
 .data-manage-view::-webkit-scrollbar { width: 6px; }
-.data-manage-view::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 3px; }
+.data-manage-view::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
 
-.premium-card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.03); }
+.premium-card { background: var(--bg-card); backdrop-filter: blur(10px); border-radius: 16px; box-shadow: var(--shadow-card); transition: background 0.3s; }
 
-.card-header { display: flex; align-items: center; gap: 8px; padding: 16px 20px; font-size: 15px; font-weight: 700; color: #1d2129; border-bottom: 1px solid #f1f5f9; }
+.card-header { display: flex; align-items: center; gap: 8px; padding: 16px 20px; font-size: 15px; font-weight: 700; color: var(--text-primary); border-bottom: 1px solid var(--border-light); }
 
 .upload-body { padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 20px; }
-.data-upload :deep(.el-upload-dragger) { background: #f8fafc; border: 2px dashed #cbd5e1; border-radius: 16px; padding: 40px 20px; transition: all 0.3s; }
-.data-upload :deep(.el-upload-dragger:hover) { border-color: #409eff; background: #f0f7ff; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(64,158,255,0.1); }
+.data-upload :deep(.el-upload-dragger) { background: var(--bg-hover); border: 2px dashed var(--border-color); border-radius: 16px; padding: 40px 20px; transition: all 0.3s; }
+.data-upload :deep(.el-upload-dragger:hover) { border-color: #409eff; background: var(--chip-hover-bg); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(64,158,255,0.1); }
 .upload-icon { font-size: 48px; color: #409eff; margin-bottom: 12px; }
-.upload-text { font-size: 15px; color: #475569; }
+.upload-text { font-size: 15px; color: var(--text-tertiary); }
 .upload-text em { color: #409eff; font-weight: 700; font-style: normal; }
-.upload-hint { font-size: 12px; color: #94a3b8; margin-top: 8px; }
+.upload-hint { font-size: 12px; color: var(--text-placeholder); margin-top: 8px; }
 .upload-actions { display: flex; gap: 12px; }
 
 .mapping-body { padding: 20px; display: flex; flex-wrap: wrap; gap: 16px; }
 .mapping-item { display: flex; align-items: center; gap: 10px; }
-.field-label { font-size: 14px; color: #475569; font-weight: 600; min-width: 70px; }
+.field-label { font-size: 14px; color: var(--text-tertiary); font-weight: 600; min-width: 70px; }
 
 .preview-body { padding: 16px; overflow-x: auto; }
 
 .empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 300px; }
-.empty-title { font-size: 18px; font-weight: 700; color: #64748b; margin: 16px 0 4px 0; }
-.empty-desc { font-size: 14px; color: #94a3b8; margin: 0; }
+.empty-title { font-size: 18px; font-weight: 700; color: var(--text-muted); margin: 16px 0 4px 0; }
+.empty-desc { font-size: 14px; color: var(--text-placeholder); margin: 0; }
 </style>

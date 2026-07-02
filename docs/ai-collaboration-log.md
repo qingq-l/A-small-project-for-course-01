@@ -137,6 +137,87 @@
 
 ---
 
+## 2026-07-01 | P2 报告导出功能
+
+### 开发者需求
+为系统添加报告导出功能（P2 优先级）：选择报告模板 → 预览报告内容 → 导出为 PDF 或长图。
+
+### AI 建议
+1. 纯前端方案：使用 html2canvas + jsPDF 截图导出，不修改后端（现有 API 已满足数据需求）
+2. 新建 `useReportExport.js` composable 封装导出逻辑，支持 A4 多页 PDF 分页
+3. 新建 `ReportPreview.vue` 报告预览组件，三种模板（月度销售总结/商品分析报告/自定义报告）
+4. 改造 HistoryView 报告面板：模板选择 → 预览 → 导出
+5. 对话页 ChatAnalysisView 添加导出下拉按钮
+
+### 采纳决定
+- [x] 全部采纳，纯前端方案简单高效
+
+### 实现结果
+- 安装 html2canvas + jspdf 依赖
+- 新建 useReportExport.js：html2canvas 截图 + jsPDF A4 分页导出
+- 新建 ReportPreview.vue：三种报告模板渲染（指标卡片、趋势图、饼图、排行表、对话记录）
+- HistoryView 报告面板激活：模板选择 → 实时预览 → 导出 PDF/长图
+- ChatAnalysisView 头部添加导出下拉菜单，支持对话记录导出
+- Vite build 通过，无编译错误
+
+---
+
+## 2026-07-01 | P2 报告导出 — 手动测试与修复
+
+### 开发者需求
+手动测试报告导出功能，发现以下问题：
+1. 月度销售总结：只显示指标卡片和趋势图，饼图和排行表格不可见
+2. 商品分析报告：饼图被截断只显示一部分，页面无法上下滚动
+3. 自定义报告：选中对话记录后右侧报告面板消失，无法选择模板和返回
+
+### AI 分析
+- **问题 1、2 根因相同**：CSS 溢出链断裂。`.report-panel` 设置了 `overflow: hidden`，但子级 `.report-body` 没有，导致内层 `.report-preview-wrapper` 的 `overflow-y: auto` 滚动条不生效，内容被截断
+- **问题 3 根因**：HistoryView 中 detail-panel 和 report-panel 使用 `v-if / v-else` 互斥，选中会话后报告面板被隐藏
+
+### AI 修复方案
+1. 移除 report-panel 上的 `v-else`，使报告面板始终可见
+2. 给 `.report-body` 添加 `overflow: hidden`，修复滚动链
+3. 移除 ReportPreview.vue 内部多余的 `overflow-y: auto`，消除嵌套双滚动
+
+### 采纳决定
+- [x] 全部采纳
+
+### 实现结果
+- HistoryView.vue：移除 v-else 互斥，detail 和 report 面板可同时显示；修复溢出链
+- ReportPreview.vue：精简滚动样式，由外层统一控制
+- 修复后：三种报告模板均可完整滚动预览，选中对话后仍可操作报告面板
+
+---
+
+## 2026-07-01 | P3 暗黑模式与快捷指令面板
+
+### 开发者需求
+推进 P3 系统增强功能：暗黑模式/主题切换、快捷指令面板。
+
+### AI 建议
+1. **暗黑模式**：使用 CSS 自定义属性（CSS Variables）+ Element Plus 内置 `dark` 模式
+   - 新建 `useTheme.js` composable 管理主题状态，localStorage 持久化
+   - 在 `style.css` 定义 `:root` 和 `html.dark` 两套颜色变量
+   - 逐个组件将硬编码颜色替换为变量引用
+   - SideBar 添加主题切换按钮
+2. **快捷指令面板**：在 ChatAnalysisView 添加 `el-drawer` 侧边抽屉
+   - 分 3 个分类：基础查询、排行与占比、趋势与异常
+   - 每个指令显示图标+名称，点击直接发送查询
+   - header 增加"指令"按钮打开面板
+
+### 采纳决定
+- [x] 全部采纳
+
+### 实现结果
+- 新建 `composables/useTheme.js`：主题状态管理、localStorage 持久化、`html.dark` 切换
+- `style.css`：定义 30+ 个 CSS 变量，覆盖背景、文字、边框、阴影等
+- `main.js`：引入 Element Plus dark mode CSS
+- 8 个组件样式全部适配暗黑模式（App、SideBar、ChatAnalysisView、ChatInput、DashboardView、DataManageView、HistoryView、ReportPreview）
+- SideBar 底部添加主题切换按钮（Moon/Sunny 图标）
+- ChatAnalysisView header 添加"指令"按钮，打开右侧抽屉面板，9 个预设快捷指令分 3 类展示
+
+---
+
 <!-- 
 模板：
 ## YYYY-MM-DD | 主题

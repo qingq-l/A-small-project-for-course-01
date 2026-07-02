@@ -63,6 +63,26 @@ AI 在实现功能时有时只完成了"表面"部分，缺少对用户实际使
 
 ---
 
+## 2026-07-01 | 报告导出页面滚动失效
+
+#### AI 建议内容
+实现报告预览功能时，ReportPreview 组件和 HistoryView 面板均设置了 `overflow` 属性，但未正确构建滚动链：`.report-panel` 设置 `overflow: hidden`，子级 `.report-body` 缺少 `overflow: hidden`，导致内层 `.report-preview-wrapper` 的 `overflow-y: auto` 滚动条不生效，月度报告的饼图和排行表格、商品报告的完整内容被截断不可见。同时 detail-panel 和 report-panel 使用 `v-if/v-else` 互斥，选中对话后报告面板消失。
+
+#### 评估
+- **优点**：报告模板渲染逻辑、数据获取、导出功能均正确
+- **不足**：CSS 滚动链断裂导致内容不可见；布局逻辑未考虑"同时查看对话和生成报告"的场景
+
+#### 纠正/改进
+开发者手动测试后发现问题，AI 进行修复：
+1. 移除 `v-else` 互斥，两个面板可同时显示
+2. `.report-body` 添加 `overflow: hidden`，修复滚动链
+3. 移除 ReportPreview 内部多余的 `overflow-y: auto`，消除嵌套双滚动
+
+#### 反思
+AI 在实现 CSS 布局时容易忽略 `overflow` 属性的传递链。flex 布局中，子元素要滚动需要先让父元素限制高度（`overflow: hidden` + `flex: 1`）。今后在实现滚动容器时，应从最外层到最内层逐层检查 overflow 设置。此外，AI 在实现前应先考虑用户的完整操作流程，避免 `v-if/v-else` 互斥导致功能不可同时使用的问题。
+
+---
+
 <!-- 
 重点记录以下场景：
 1. AI 给出错误或有缺陷的建议时

@@ -44,7 +44,8 @@ html, body, #app {
   height: 100vh;
   width: 100vw;
   overflow: hidden;
-  background-color: #f5f7fa;
+  background-color: var(--bg-primary);
+  transition: background-color 0.3s;
 }
 * { box-sizing: border-box; }
 </style>
@@ -61,11 +62,12 @@ html, body, #app {
 
 .workspace-tabs :deep(.el-tabs__header) {
   margin-bottom: 0;
-  background-color: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
+  background-color: var(--tabs-header-bg);
+  border-bottom: 1px solid var(--border-color);
   box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.05);
   padding: 10px 0 0 0;
   z-index: 10;
+  transition: background-color 0.3s, border-color 0.3s;
 }
 
 .workspace-tabs :deep(.el-tabs__nav-wrap::after) { display: none; }
@@ -73,7 +75,7 @@ html, body, #app {
 .workspace-tabs :deep(.el-tabs__item) {
   font-size: 17px;
   font-weight: 500;
-  color: #64748b;
+  color: var(--tab-color);
   height: 60px;
   line-height: 60px;
   padding: 0 !important;
@@ -83,12 +85,12 @@ html, body, #app {
 }
 
 .workspace-tabs :deep(.el-tabs__item:hover) {
-  color: #334155;
+  color: var(--tab-hover-color);
   transform: translateY(-2px);
 }
 
 .workspace-tabs :deep(.el-tabs__item.is-active) {
-  color: #0f172a;
+  color: var(--tab-active-color);
   font-weight: 800;
   font-size: 20px;
   transform: translateY(0) scale(1.02);
@@ -107,9 +109,10 @@ html, body, #app {
 .workspace-tabs :deep(.el-tabs__content) {
   flex: 1;
   padding: 24px;
-  background-color: #f1f5f9;
+  background-color: var(--tabs-content-bg);
   box-shadow: inset 0 4px 6px -4px rgba(0, 0, 0, 0.02);
   overflow: hidden;
+  transition: background-color 0.3s;
 }
 .workspace-tabs :deep(.el-tab-pane) { height: 100%; }
 </style>

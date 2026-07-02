@@ -55,20 +55,20 @@ defineEmits(['update:modelValue', 'send', 'useOption', 'removeOption', 'showAdd'
 <style scoped>
 .chat-input-container { flex-shrink: 0; display: flex; flex-direction: column; padding-top: 10px; }
 .quick-options { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 24px 10px 24px; }
-.option-chip { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 20px; padding: 6px 14px; font-size: 13px; color: #475569; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; transition: all 0.2s; box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
-.option-chip:hover { background: #f0f7ff; color: #409eff; border-color: #b3d8ff; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(64,158,255,0.1); }
-.add-custom-chip { border-style: dashed !important; color: #86909c !important; background: transparent !important; }
-.add-custom-chip:hover { border-color: #409eff !important; color: #409eff !important; background: #f0f7ff !important; }
+.option-chip { background: var(--chip-bg); border: 1px solid var(--chip-border); border-radius: 20px; padding: 6px 14px; font-size: 13px; color: var(--text-tertiary); font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; transition: all 0.2s; box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
+.option-chip:hover { background: var(--chip-hover-bg); color: #409eff; border-color: #b3d8ff; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(64,158,255,0.1); }
+.add-custom-chip { border-style: dashed !important; color: var(--text-muted) !important; background: transparent !important; }
+.add-custom-chip:hover { border-color: #409eff !important; color: #409eff !important; background: var(--chip-hover-bg) !important; }
 .chip-icon { font-size: 14px; }
-.delete-chip-icon { margin-left: 4px; font-size: 14px; color: #a8abb2; border-radius: 50%; padding: 2px; transition: all 0.2s; }
+.delete-chip-icon { margin-left: 4px; font-size: 14px; color: var(--text-placeholder); border-radius: 50%; padding: 2px; transition: all 0.2s; }
 .delete-chip-icon:hover { background-color: #f56c6c; color: #ffffff; transform: scale(1.1); }
 
-.chat-input-wrapper { padding: 0 20px 20px 20px; position: relative; flex-shrink: 0; border-top: 1px solid rgba(0,0,0,0.03); }
+.chat-input-wrapper { padding: 0 20px 20px 20px; position: relative; flex-shrink: 0; border-top: 1px solid var(--border-light); }
 .chat-input-wrapper::before { content: ''; position: absolute; top: -30px; left: 30px; width: 150px; height: 80px; background: radial-gradient(circle, rgba(114, 46, 209, 0.04) 0%, rgba(255,255,255,0) 70%); border-radius: 50%; pointer-events: none; z-index: 0; }
-.chat-input-area { position: relative; z-index: 1; background-color: #ffffff; border-radius: 12px; padding: 8px 12px; border: 1px solid #f1f5f9; display: flex; align-items: flex-end; gap: 12px; box-shadow: 0 8px 20px -10px rgba(0,0,0,0.05); transition: all 0.3s; }
+.chat-input-area { position: relative; z-index: 1; background-color: var(--bg-input); border-radius: 12px; padding: 8px 12px; border: 1px solid var(--border-light); display: flex; align-items: flex-end; gap: 12px; box-shadow: 0 8px 20px -10px rgba(0,0,0,0.05); transition: all 0.3s; }
 .chat-input-area:focus-within { border-color: #c6e2ff; box-shadow: 0 10px 30px -10px rgba(64, 158, 255, 0.12); }
 .custom-input { flex: 1; }
-.custom-input :deep(.el-textarea__inner) { background-color: transparent; border: none; border-radius: 0; box-shadow: none !important; font-size: 14px; padding: 8px 0; color: #0f172a; line-height: 1.6; }
+.custom-input :deep(.el-textarea__inner) { background-color: transparent; border: none; border-radius: 0; box-shadow: none !important; font-size: 14px; padding: 8px 0; color: var(--text-primary); line-height: 1.6; }
 .custom-input :deep(.el-textarea__inner::-webkit-scrollbar) { width: 0; }
 
 .send-btn { height: 40px; width: 40px; border-radius: 8px; padding: 0; font-size: 20px; border: none; background: linear-gradient(135deg, #334155 0%, #1d2129 100%); transition: all 0.3s; }

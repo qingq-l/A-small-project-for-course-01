@@ -173,17 +173,17 @@ onUnmounted(() => {
 <style scoped>
 .dashboard-view { height: 100%; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
 .dashboard-view::-webkit-scrollbar { width: 6px; }
-.dashboard-view::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 3px; }
+.dashboard-view::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
 
-.premium-card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.03); }
+.premium-card { background: var(--bg-card); backdrop-filter: blur(10px); border-radius: 16px; box-shadow: var(--shadow-card); transition: background 0.3s; }
 
 .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; flex-shrink: 0; }
 .metric-card { display: flex; align-items: center; padding: 20px; gap: 14px; transition: all 0.2s; }
-.metric-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.06); }
+.metric-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
 .metric-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .metric-info { flex: 1; }
-.metric-value { font-size: 22px; font-weight: 800; color: #1d2129; }
-.metric-label { font-size: 13px; color: #64748b; margin-top: 2px; }
+.metric-value { font-size: 22px; font-weight: 800; color: var(--text-primary); }
+.metric-label { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
 .metric-change { font-size: 13px; font-weight: 600; padding: 4px 8px; border-radius: 8px; }
 .metric-change.up { color: #10b981; background: rgba(16,185,129,0.1); }
 .metric-change.down { color: #f56c6c; background: rgba(245,108,108,0.1); }
@@ -192,7 +192,7 @@ onUnmounted(() => {
 .chart-card { display: flex; flex-direction: column; overflow: hidden; }
 .trend-chart { flex: 2; }
 .pie-chart { flex: 1; }
-.card-header { display: flex; align-items: center; gap: 8px; padding: 16px 20px; font-size: 15px; font-weight: 700; color: #1d2129; border-bottom: 1px solid #f1f5f9; flex-shrink: 0; }
+.card-header { display: flex; align-items: center; gap: 8px; padding: 16px 20px; font-size: 15px; font-weight: 700; color: var(--text-primary); border-bottom: 1px solid var(--border-light); flex-shrink: 0; }
 .header-actions { margin-left: auto; display: flex; gap: 6px; }
 .period-tag { cursor: pointer; border-radius: 10px; font-size: 12px; transition: all 0.2s; }
 .period-tag.active { background: #409eff; color: #fff; border-color: #409eff; }
@@ -204,10 +204,10 @@ onUnmounted(() => {
 .rank-list-wrapper::-webkit-scrollbar { width: 3px; }
 .rank-list-wrapper::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.08); border-radius: 3px; }
 .rank-item { display: flex; align-items: center; padding: 8px 0; gap: 10px; }
-.rank-index { width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #94a3b8; background: #f1f5f9; flex-shrink: 0; }
+.rank-index { width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--text-placeholder); background: var(--bg-hover); flex-shrink: 0; }
 .rank-index.top-3 { background: linear-gradient(135deg, #409eff, #722ed1); color: #ffffff; }
-.rank-name { font-size: 13px; color: #2c3e50; width: 100px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rank-bar-wrapper { flex: 1; height: 8px; background: #f1f5f9; border-radius: 4px; overflow: hidden; }
+.rank-name { font-size: 13px; color: var(--text-secondary); width: 100px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-bar-wrapper { flex: 1; height: 8px; background: var(--bg-hover); border-radius: 4px; overflow: hidden; }
 .rank-bar { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
 .rank-sales { font-size: 12px; font-weight: 600; color: #409eff; width: 60px; text-align: right; flex-shrink: 0; }
 

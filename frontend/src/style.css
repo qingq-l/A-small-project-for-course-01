@@ -1,1 +1,97 @@
 html, body, #app { margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden; }
+
+:root {
+  --bg-primary: #f5f7fa;
+  --bg-secondary: #f1f5f9;
+  --bg-card: rgba(255, 255, 255, 0.9);
+  --bg-card-solid: #ffffff;
+  --bg-hover: #f8fafc;
+  --bg-input: #ffffff;
+  --bg-tag: #f0f7ff;
+
+  --text-primary: #1d2129;
+  --text-secondary: #2c3e50;
+  --text-tertiary: #475569;
+  --text-muted: #64748b;
+  --text-placeholder: #94a3b8;
+
+  --border-color: #e2e8f0;
+  --border-light: #f1f5f9;
+  --border-input: #dcdfe6;
+
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.03);
+  --shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.06);
+
+  --sidebar-bg: linear-gradient(145deg, #f0f4ff 0%, #e6eefe 50%, #f3f0ff 100%);
+  --sidebar-stat-bg: rgba(255, 255, 255, 0.6);
+  --sidebar-stat-hover: rgba(255, 255, 255, 0.9);
+
+  --tabs-header-bg: #f8fafc;
+  --tabs-content-bg: #f1f5f9;
+  --tab-color: #64748b;
+  --tab-hover-color: #334155;
+  --tab-active-color: #0f172a;
+
+  --bubble-ai-bg: #ffffff;
+  --bubble-ai-border: #f0f2f5;
+  --bubble-user-bg: linear-gradient(135deg, #334155 0%, #0f172a 100%);
+
+  --chip-bg: #ffffff;
+  --chip-border: #e2e8f0;
+  --chip-hover-bg: #f0f7ff;
+
+  --chart-card-bg: #f8fafc;
+  --chart-card-border: #e2e8f0;
+
+  --table-header-bg: #f8fafc;
+  --table-hover-bg: #fafbfc;
+  --table-border: #f1f5f9;
+}
+
+html.dark {
+  --bg-primary: #141414;
+  --bg-secondary: #1d1d1d;
+  --bg-card: rgba(29, 29, 29, 0.9);
+  --bg-card-solid: #1d1d1d;
+  --bg-hover: #2a2a2a;
+  --bg-input: #262626;
+  --bg-tag: #1a2332;
+
+  --text-primary: #e5eaf3;
+  --text-secondary: #cfd3dc;
+  --text-tertiary: #a3a6ad;
+  --text-muted: #8d9095;
+  --text-placeholder: #6c6e72;
+
+  --border-color: #414243;
+  --border-light: #363636;
+  --border-input: #414243;
+
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.3);
+  --shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.4);
+
+  --sidebar-bg: linear-gradient(145deg, #1a1a2e 0%, #16213e 50%, #1a1a2e 100%);
+  --sidebar-stat-bg: rgba(255, 255, 255, 0.05);
+  --sidebar-stat-hover: rgba(255, 255, 255, 0.1);
+
+  --tabs-header-bg: #1d1d1d;
+  --tabs-content-bg: #141414;
+  --tab-color: #8d9095;
+  --tab-hover-color: #cfd3dc;
+  --tab-active-color: #e5eaf3;
+
+  --bubble-ai-bg: #262626;
+  --bubble-ai-border: #363636;
+  --bubble-user-bg: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+
+  --chip-bg: #262626;
+  --chip-border: #414243;
+  --chip-hover-bg: #1a2332;
+
+  --chart-card-bg: #262626;
+  --chart-card-border: #363636;
+
+  --table-header-bg: #262626;
+  --table-hover-bg: #2a2a2a;
+  --table-border: #363636;
+}

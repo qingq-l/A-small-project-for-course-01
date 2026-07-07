@@ -1488,3 +1488,25 @@
 
 ### 当前状态
 已完成阶段 D 的方案拍板，正在编写 `docs/superpowers/specs/` 下的设计文档，并准备进入实现计划阶段。
+
+---
+
+## 2026-07-07 | 阶段 D 交付文档、项目记录与运行验证说明
+
+### 开发者需求
+按 Task 4 收尾阶段 D：补齐 Docker 交付说明文档、先写文档契约测试再实现、同步更新 `docs/next-phase-goal.md` 与本协作日志，并明确记录当前机器无法完成 Docker 运行证明。
+
+### AI 建议
+1. 先新增一个最小的文档契约测试，约束交付说明必须包含启动、停止、重置命令，以及前端地址、健康检查地址和 `MEMORY_BACKEND=pgvector`。
+2. 新建 `docs/docker-delivery.md`，只覆盖演示优先交付所需的启动、停止、持久化卷和运行模式说明，不把范围扩展到反向代理、CI/CD 或 Kubernetes。
+3. 在 `docs/next-phase-goal.md` 中把阶段 D 状态从“设计与计划阶段”推进到“实施中/文档已补齐”，并单独写明本机 Docker runtime proof 仍待具备 Docker 能力的环境补做。
+4. 由于当前机器没有可用的 Docker 命令环境，本轮只提供文档与契约测试证据，不虚报容器已完成本机运行验证。
+
+### 采纳决定
+- [x] 先写 `backend/tests/test_docker_delivery_docs.py` 再实现文档
+- [x] 新增 `docs/docker-delivery.md`
+- [x] 同步更新 `docs/next-phase-goal.md`
+- [x] 在协作记录中明确保留“本机 Docker 运行证明待补”的事实
+
+### 实现结果
+已按 RED -> GREEN 完成阶段 D 文档收尾。新增 `backend/tests/test_docker_delivery_docs.py` 作为文档契约测试，并在实现前先运行，确认因为 `docs/docker-delivery.md` 缺失而处于红灯；随后补充了 Docker 交付说明文档，写清 `docker compose up --build`、`docker compose down`、`docker compose down -v`、`http://localhost:4173`、`http://localhost:8000/api/health`、`MEMORY_BACKEND=pgvector` 与 named volumes 的持久化语义；`docs/next-phase-goal.md` 现已标记阶段 C 完成、阶段 D 实施中，并明确最终运行证明仍待 Docker-capable environment。

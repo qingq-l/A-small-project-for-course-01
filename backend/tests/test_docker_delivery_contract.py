@@ -4,7 +4,7 @@ from pathlib import Path
 
 class DockerDeliveryContractTests(unittest.TestCase):
     def test_compose_contract_contains_stage_d_requirements(self):
-        compose_path = Path("../docker-compose.yml")
+        compose_path = Path(__file__).resolve().parents[2] / "docker-compose.yml"
         self.assertTrue(compose_path.exists(), "docker-compose.yml should exist at the repo root")
 
         compose_text = compose_path.read_text(encoding="utf-8")

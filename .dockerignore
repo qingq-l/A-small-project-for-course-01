@@ -1,0 +1,14 @@
+.git
+.gitignore
+.worktrees
+frontend/node_modules
+frontend/dist
+backend/.venv
+backend/__pycache__
+backend/**/*.pyc
+logs
+outputs
+.conda-envs
+.conda-pkgs
+gcm-diagnose.log
+realdata

@@ -1466,3 +1466,25 @@
 - 后端 `python -m unittest tests.test_memory_backend_config -v` 通过
 - 后端 `python -m unittest tests.test_history_recall_stage_b -v` 通过（6 项）
 - 在 PostgreSQL + pgvector 环境下，后端 `python -m unittest tests.test_history_recall_pgvector -v` 通过（2 项）
+
+---
+
+## 2026-07-07 | 确认阶段 D：采用演示优先的 Docker Compose 交付路线
+
+### 开发者需求
+开发者在完成阶段 A 的 Git 远端 checkpoint 后，确认继续推进选项 B，希望进入阶段 D 的 Docker 化交付，但优先级应服务于课堂演示，而不是一开始就做成很重的正式交付体系。
+
+### AI 建议
+1. 将阶段 D 先限定为“演示优先”的 Docker Compose 方案，目标是用较少手工步骤拉起前端、后端和 PostgreSQL 三个核心服务。
+2. 保留阶段 C 已完成的架构边界：主业务保持轻量实现，历史记忆链路在 Docker 模式下默认连接 PostgreSQL + pgvector。
+3. 暂不引入反向代理、CI/CD、Kubernetes 和复杂初始化编排，避免阶段 D 再次膨胀成完整基础设施项目。
+4. 先写设计文档和实现计划，再进入容器文件与验证链路的实际落地。
+
+### 采纳决定
+- [x] 阶段 D 采用“演示优先”的 Docker Compose 方案
+- [x] 默认交付前端、后端、PostgreSQL 三服务
+- [x] 保留阶段 C 的记忆链路架构，不做全量数据库重构
+- [x] 先进入设计文档与实现计划阶段，再开始实际编码
+
+### 当前状态
+已完成阶段 D 的方案拍板，正在编写 `docs/superpowers/specs/` 下的设计文档，并准备进入实现计划阶段。

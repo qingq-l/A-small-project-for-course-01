@@ -203,6 +203,7 @@ import ChatInput from '../components/ChatInput.vue'
 import EChart from '../components/EChart.vue'
 import { usePromptChips } from '../composables/usePromptChips'
 import { useReportExport } from '../composables/useReportExport'
+import { buildStreamUrl } from '../utils/api'
 
 const inputQuery = ref('')
 const chatHistoryRef = ref(null)
@@ -372,10 +373,7 @@ const formatEventContent = (event) => {
   return event.content
 }
 
-const getWebSocketUrl = () => {
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  return `${protocol}//${window.location.host}/api/chat/stream`
-}
+const getWebSocketUrl = () => buildStreamUrl(import.meta.env.VITE_API_BASE_URL, window.location.origin)
 
 const ensureAgentMessage = (msg) => {
   msg.thinking = false

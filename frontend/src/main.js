@@ -6,6 +6,9 @@ import 'element-plus/theme-chalk/dark/css-vars.css'
 import './style.css'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import App from './App.vue'
+import { configureAxiosBaseURL } from './utils/api'
+
+configureAxiosBaseURL(import.meta.env.VITE_API_BASE_URL)
 
 const app = createApp(App)
 

@@ -51,11 +51,12 @@ html, body, #app {
 </style>
 
 <style scoped>
-.app-container { display: flex; height: 100%; width: 100%; }
-.main-workspace { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.app-container { display: flex; height: 100%; width: 100%; min-width: 0; }
+.main-workspace { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 
 .workspace-tabs {
   height: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
@@ -108,6 +109,7 @@ html, body, #app {
 
 .workspace-tabs :deep(.el-tabs__content) {
   flex: 1;
+  min-width: 0;
   padding: 24px;
   background-color: var(--tabs-content-bg);
   box-shadow: inset 0 4px 6px -4px rgba(0, 0, 0, 0.02);
@@ -115,4 +117,10 @@ html, body, #app {
   transition: background-color 0.3s;
 }
 .workspace-tabs :deep(.el-tab-pane) { height: 100%; }
+
+@media (max-width: 1100px) {
+  .workspace-tabs :deep(.el-tabs__content) {
+    padding: 16px;
+  }
+}
 </style>

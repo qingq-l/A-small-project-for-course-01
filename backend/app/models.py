@@ -1,6 +1,7 @@
 from datetime import datetime, date
 from sqlalchemy import Column, Integer, String, Float, Date, DateTime, Boolean, Text, ForeignKey, JSON
 from sqlalchemy.orm import relationship
+from pgvector.sqlalchemy import Vector
 from .database import Base
 
 
@@ -40,3 +41,33 @@ class ChatMessage(Base):
     created_at = Column(DateTime, default=datetime.now)
 
     session = relationship("ChatSession", back_populates="messages")
+
+
+class AnalysisMemory(Base):
+    __tablename__ = "analysis_memories"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    session_id = Column(Integer, ForeignKey("chat_sessions.id"), nullable=False)
+    message_id = Column(Integer, ForeignKey("chat_messages.id"), nullable=True)
+    source_type = Column(String(50), default="agent_reply")
+    title = Column(String(200), nullable=False)
+    summary = Column(Text, nullable=False)
+    content = Column(Text, nullable=False)
+    keywords = Column(JSON, nullable=True)
+    embedding = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=datetime.now)
+
+
+class PgAnalysisMemory(Base):
+    __tablename__ = "analysis_memories_pg"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    session_id = Column(Integer, nullable=False)
+    message_id = Column(Integer, nullable=True)
+    source_type = Column(String(50), default="agent_reply")
+    title = Column(String(200), nullable=False)
+    summary = Column(Text, nullable=False)
+    content = Column(Text, nullable=False)
+    keywords = Column(JSON, nullable=True)
+    embedding = Column(Vector(128).with_variant(JSON, "sqlite"), nullable=False)
+    created_at = Column(DateTime, default=datetime.now)

@@ -8,7 +8,22 @@ class Settings:
     APP_PORT: int = int(os.getenv("APP_PORT", "8000"))
     APP_HOST: str = os.getenv("APP_HOST", "0.0.0.0")
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./sales_data.db")
+    MEMORY_BACKEND: str = os.getenv("MEMORY_BACKEND", "sqlite").strip().lower()
+    MEMORY_DATABASE_URL: str = os.getenv("MEMORY_DATABASE_URL", "sqlite:///./memory_data.db")
+    MEMORY_VECTOR_DIM: int = int(os.getenv("MEMORY_VECTOR_DIM", "128"))
     CORS_ORIGINS: list[str] = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
+    DEEPSEEK_API_KEY: str = os.getenv("DEEPSEEK_API_KEY", "")
+    DEEPSEEK_BASE_URL: str = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
+    DEEPSEEK_MODEL: str = os.getenv("DEEPSEEK_MODEL", "deepseek-v4-flash")
+    DEEPSEEK_TIMEOUT: int = int(os.getenv("DEEPSEEK_TIMEOUT", "12"))
+
+    @property
+    def deepseek_enabled(self) -> bool:
+        return bool(self.DEEPSEEK_API_KEY.strip())
+
+    @property
+    def memory_backend_is_pgvector(self) -> bool:
+        return self.MEMORY_BACKEND == "pgvector"
 
 
 settings = Settings()

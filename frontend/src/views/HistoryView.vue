@@ -81,6 +81,51 @@
                   </div>
                 </div>
               </template>
+              <template v-else-if="msg.msg_type === 'agent' && msg.chart_data?.events">
+                <div class="agent-history-card">
+                  <div class="agent-history-title">
+                    <el-icon><Cpu /></el-icon>
+                    <span>经营分析助理</span>
+                  </div>
+
+                  <div class="history-report-flow">
+                    <div
+                      v-for="(block, blockIndex) in getHistoryReportBlocks(msg)"
+                      :key="`history-block-${blockIndex}`"
+                      :class="['history-report-block', `history-block-${block.type}`]"
+                    >
+                      <template v-if="block.type === 'text'">
+                        <div class="history-event-title" v-if="block.title">{{ block.title }}</div>
+                        <div class="history-event-content">{{ block.content }}</div>
+                      </template>
+                      <template v-else-if="block.type === 'chart'">
+                        <div class="history-event-title">{{ block.title || '分析图表' }}</div>
+                        <div class="chart-render">
+                          <EChart :option="block.option" />
+                        </div>
+                      </template>
+                      <template v-else-if="block.type === 'final'">
+                        <div class="history-event-title">综合建议</div>
+                        <div class="history-event-content">{{ block.content }}</div>
+                      </template>
+                    </div>
+                  </div>
+
+                  <details class="agent-history-details">
+                    <summary>查看执行过程</summary>
+                    <div class="agent-history-events">
+                      <div
+                        v-for="(event, eventIndex) in getHistoryDetailEvents(msg)"
+                        :key="`${event.type}-${eventIndex}`"
+                        class="agent-history-event"
+                      >
+                        <div class="history-event-title">{{ event.title }}</div>
+                        <div class="history-event-content">{{ formatHistoryEventContent(event) }}</div>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+              </template>
               <template v-else>
                 {{ msg.content }}
               </template>
@@ -118,7 +163,7 @@
 
           <div class="report-hint">
             <el-icon><InfoFilled /></el-icon>
-            <span>选择一个报告模板，系统将自动汇总数据并生成报告</span>
+            <span>{{ selectedSession ? '选择“自定义报告”可将当前对话中的经营分析助理图文结果生成报告' : '选择一个报告模板，系统将自动汇总数据并生成报告' }}</span>
           </div>
         </template>
 
@@ -163,7 +208,7 @@ const messagesLoading = ref(false)
 const reportTemplates = ref([
   { name: '月度销售总结', desc: '汇总当月销售数据、趋势和排行', icon: 'Calendar', color: '#409eff' },
   { name: '商品分析报告', desc: '单品深度分析，含趋势和占比', icon: 'Goods', color: '#10b981' },
-  { name: '自定义报告', desc: '基于最近一次对话记录生成报告', icon: 'Setting', color: '#722ed1' }
+  { name: '自定义报告', desc: '基于当前选中的对话图文结果生成报告', icon: 'Setting', color: '#722ed1' }
 ])
 
 const templateTypeMap = {
@@ -191,6 +236,45 @@ const formatTime = (isoStr) => {
   return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
 }
 
+const getHistoryReportBlocks = (msg) => {
+  const blocks = []
+  for (const event of msg.chart_data?.events || []) {
+    if (event.type === 'tool_result') {
+      blocks.push({
+        type: 'text',
+        title: event.title?.replace('观察结果：', ''),
+        content: event.content
+      })
+    } else if (event.type === 'chart' && event.chart_data) {
+      blocks.push({
+        type: 'chart',
+        title: event.chart_title || event.title,
+        option: event.chart_data
+      })
+    } else if (event.type === 'final_answer') {
+      blocks.push({
+        type: 'final',
+        content: event.content || msg.content
+      })
+    }
+  }
+
+  if (!blocks.some(block => block.type === 'final') && msg.content) {
+    blocks.push({ type: 'final', content: msg.content })
+  }
+  return blocks
+}
+
+const getHistoryDetailEvents = (msg) =>
+  (msg.chart_data?.events || []).filter(event => event.type !== 'chart' && event.type !== 'final_answer')
+
+const formatHistoryEventContent = (event) => {
+  if (event.type === 'tool_retry') {
+    return '参数不符合工具要求，系统已自动改用安全默认参数重新执行。'
+  }
+  return event.content
+}
+
 const selectSession = async (session) => {
   selectedSession.value = session
   messagesLoading.value = true
@@ -203,6 +287,9 @@ const selectSession = async (session) => {
     messages.value = []
   }
   messagesLoading.value = false
+  if (selectedTemplate.value?.name === '自定义报告') {
+    selectedSessionMessages.value = messages.value
+  }
 }
 
 const toggleStar = async (index) => {
@@ -244,6 +331,9 @@ const selectTemplate = async (tpl) => {
     } catch (e) {
       selectedSessionMessages.value = []
     }
+  } else if (tpl.name === '自定义报告') {
+    selectedSessionMessages.value = []
+    ElMessage.warning('请先在左侧选择一条对话记录')
   }
 }
 
@@ -325,6 +415,21 @@ onMounted(async () => {
 .chart-card { background: var(--chart-card-bg); border: 1px solid var(--chart-card-border); border-radius: 8px; overflow: hidden; min-width: 350px; }
 .chart-title { display: flex; align-items: center; gap: 6px; padding: 10px 12px; font-size: 13px; font-weight: 600; color: var(--text-primary); border-bottom: 1px solid var(--border-light); }
 .chart-render { height: 220px; padding: 6px; }
+
+.agent-history-card { min-width: 380px; max-width: 620px; white-space: normal; }
+.agent-history-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--text-primary); padding-bottom: 10px; border-bottom: 1px solid var(--border-light); margin-bottom: 10px; }
+.history-report-flow { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.history-report-block { min-width: 0; }
+.history-block-text { padding: 0 2px; }
+.history-block-chart { border: 1px solid var(--border-light); border-radius: 8px; background: var(--chart-card-bg); overflow: hidden; }
+.history-block-final { padding: 10px 12px; border-radius: 8px; background: var(--chart-card-bg); border: 1px solid var(--border-light); }
+.agent-history-details { border-top: 1px solid var(--border-light); padding-top: 8px; }
+.agent-history-details summary { cursor: pointer; font-size: 12px; color: var(--text-muted); user-select: none; }
+.agent-history-details summary:hover { color: #409eff; }
+.agent-history-events { display: flex; flex-direction: column; gap: 10px; }
+.agent-history-event { border: 1px solid var(--border-light); border-radius: 8px; padding: 10px 12px; background: var(--chart-card-bg); }
+.history-event-title { font-size: 13px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; }
+.history-event-content { font-size: 12px; color: var(--text-secondary); line-height: 1.6; white-space: pre-wrap; }
 
 .report-panel { flex: 1; overflow: hidden; }
 .report-body { flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 20px; overflow: hidden; }

@@ -27,6 +27,7 @@ PRODUCTS = [
 ]
 
 COLUMNS = ["日期", "商品名称", "品类", "销量", "销售额", "单价"]
+DEFAULT_PREVIEW_LIMIT = 100
 
 
 def generate_sample_records(db: Session, count: int = 220) -> int:
@@ -68,7 +69,7 @@ def get_data_status(db: Session) -> dict:
     }
 
 
-def get_preview_data(db: Session, limit: int | None = None) -> list[dict]:
+def get_preview_data(db: Session, limit: int | None = DEFAULT_PREVIEW_LIMIT) -> list[dict]:
     query = db.query(SalesRecord).order_by(SalesRecord.date.desc())
     if limit:
         query = query.limit(limit)
@@ -86,6 +87,113 @@ def get_preview_data(db: Session, limit: int | None = None) -> list[dict]:
     ]
 
 
+def get_data_quality(db: Session) -> dict:
+    rows = db.query(SalesRecord).all()
+    total = len(rows)
+    if total == 0:
+        return {
+            "score": 0,
+            "level": "暂无数据",
+            "total_records": 0,
+            "issue_count": 0,
+            "issues": [],
+            "suggestions": ["请先上传销售数据或生成样本数据。"],
+            "checks": [],
+        }
+
+    issues = []
+    suggestions = []
+    deductions = 0
+
+    def add_issue(title: str, count: int, severity: str, suggestion: str, weight: float):
+        nonlocal deductions
+        if count <= 0:
+            return
+        ratio = count / total
+        deductions += min(weight, ratio * weight * 3)
+        issues.append({
+            "title": title,
+            "count": count,
+            "severity": severity,
+            "ratio": round(ratio * 100, 1),
+            "suggestion": suggestion,
+        })
+        suggestions.append(suggestion)
+
+    missing_category = sum(1 for r in rows if not r.category or r.category == "未分类")
+    invalid_quantity = sum(1 for r in rows if r.quantity is None or r.quantity <= 0)
+    invalid_amount = sum(1 for r in rows if r.amount is None or r.amount < 0)
+    invalid_price = sum(1 for r in rows if r.unit_price is None or r.unit_price < 0)
+    amount_mismatch = sum(
+        1 for r in rows
+        if r.unit_price and r.quantity and abs((r.unit_price * r.quantity) - r.amount) > max(1, r.amount * 0.05)
+    )
+
+    seen = set()
+    duplicate_count = 0
+    for r in rows:
+        key = (r.date, r.product_name, r.category, r.quantity, round(r.amount, 2))
+        if key in seen:
+            duplicate_count += 1
+        seen.add(key)
+
+    amounts = sorted(float(r.amount) for r in rows if r.amount is not None)
+    outlier_count = 0
+    if len(amounts) >= 8:
+        q1 = amounts[len(amounts) // 4]
+        q3 = amounts[len(amounts) * 3 // 4]
+        iqr = q3 - q1
+        if iqr > 0:
+            lower = max(0, q1 - 1.5 * iqr)
+            upper = q3 + 1.5 * iqr
+            outlier_count = sum(1 for val in amounts if val < lower or val > upper)
+
+    dates = sorted({r.date for r in rows})
+    date_span = (dates[-1] - dates[0]).days + 1 if dates else 0
+    covered_days = len(dates)
+    coverage_ratio = covered_days / date_span if date_span else 1
+    sparse_days = max(date_span - covered_days, 0) if date_span >= 7 and coverage_ratio < 0.65 else 0
+
+    add_issue("品类缺失或未分类", missing_category, "medium", "建议补全商品品类，提升品类占比和结构分析准确性。", 14)
+    add_issue("销量异常", invalid_quantity, "high", "建议检查销量为空、为零或负数的记录。", 22)
+    add_issue("销售额异常", invalid_amount, "high", "建议检查销售额为空或负数的记录。", 22)
+    add_issue("单价异常", invalid_price, "medium", "建议检查单价为空或负数的记录。", 12)
+    add_issue("销售额与销量单价不一致", amount_mismatch, "medium", "建议核对销售额是否等于销量乘以单价，必要时统一计算口径。", 16)
+    add_issue("疑似重复记录", duplicate_count, "medium", "建议确认重复订单是否为真实多笔交易，避免重复统计。", 14)
+    add_issue("销售额离群点", outlier_count, "low", "建议复核销售额异常高或异常低的记录，确认是否为促销或录入错误。", 10)
+    add_issue("日期覆盖不连续", sparse_days, "low", "建议补齐缺失日期或确认无销售日期，提升趋势和预测稳定性。", 8)
+
+    score = max(0, round(100 - deductions))
+    if score >= 90:
+        level = "优秀"
+    elif score >= 75:
+        level = "良好"
+    elif score >= 60:
+        level = "需关注"
+    else:
+        level = "风险较高"
+
+    checks = [
+        {"name": "记录总数", "value": total},
+        {"name": "商品种类", "value": len({r.product_name for r in rows})},
+        {"name": "日期覆盖", "value": f"{covered_days}/{date_span} 天" if date_span else "0 天"},
+        {"name": "疑似问题", "value": len(issues)},
+    ]
+
+    if not suggestions:
+        suggestions = ["当前数据质量较好，可直接用于看板分析、对话分析和报告导出。"]
+
+    return {
+        "score": score,
+        "level": level,
+        "total_records": total,
+        "issue_count": len(issues),
+        "issues": issues,
+        "suggestions": list(dict.fromkeys(suggestions))[:5],
+        "checks": checks,
+    }
+
+
 def clear_data(db: Session):
     db.query(SalesRecord).delete()
     db.commit()
@@ -100,14 +208,22 @@ def parse_upload_file(file_content: bytes, filename: str, temp_id: str) -> dict:
 
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if ext == "csv":
-        df = pd.read_csv(io.BytesIO(file_content))
+        df = _read_csv_with_fallback(file_content)
+    elif ext in ("txt", "tsv"):
+        df = _read_csv_with_fallback(file_content, sep="\t")
     elif ext in ("xlsx", "xls"):
         df = pd.read_excel(io.BytesIO(file_content))
     else:
-        raise ValueError(f"不支持的文件格式: {ext}，仅支持 csv/xlsx/xls")
+        raise ValueError(f"不支持的文件格式: {ext}，仅支持 csv/xlsx/xls/txt/tsv")
 
     columns = list(df.columns)
-    preview_rows = df.head(20).fillna("").to_dict(orient="records")
+    preview_rows = (
+        df.head(DEFAULT_PREVIEW_LIMIT)
+        .copy()
+        .infer_objects(copy=False)
+        .fillna("")
+        .to_dict(orient="records")
+    )
     row_count = len(df)
 
     _temp_store[temp_id] = df
@@ -120,7 +236,20 @@ def parse_upload_file(file_content: bytes, filename: str, temp_id: str) -> dict:
     }
 
 
-def import_with_mapping(temp_id: str, mapping: dict, db: Session) -> int:
+def _read_csv_with_fallback(file_content: bytes, sep: str | None = None):
+    import pandas as pd
+    import io
+
+    read_kwargs = {"sep": sep} if sep else {}
+    for encoding in ("utf-8-sig", "utf-8", "gbk"):
+        try:
+            return pd.read_csv(io.BytesIO(file_content), encoding=encoding, **read_kwargs)
+        except UnicodeDecodeError:
+            continue
+    return pd.read_csv(io.BytesIO(file_content), encoding="utf-8", encoding_errors="replace", **read_kwargs)
+
+
+def import_with_mapping(temp_id: str, mapping: dict, db: Session) -> dict:
     import pandas as pd
 
     df = _temp_store.get(temp_id)
@@ -141,6 +270,7 @@ def import_with_mapping(temp_id: str, mapping: dict, db: Session) -> int:
             df[field] = ""
 
     df = df[required].copy()
+    raw_count = len(df)
 
     df["日期"] = pd.to_datetime(df["日期"], errors="coerce")
     df = df.dropna(subset=["日期"])
@@ -151,13 +281,25 @@ def import_with_mapping(temp_id: str, mapping: dict, db: Session) -> int:
     df = df[df["商品名称"] != "nan"]
 
     df["品类"] = df["品类"].astype(str).str.strip()
-    df["品类"] = df["品类"].replace("nan", "未分类")
+    df["品类"] = df["品类"].replace({"": "未分类", "nan": "未分类", "None": "未分类"})
 
     for num_col in ["销量", "销售额", "单价"]:
         df[num_col] = pd.to_numeric(df[num_col], errors="coerce")
+
+    if df["销售额"].isna().all() and not df["单价"].isna().all():
+        df["销售额"] = df["销量"] * df["单价"]
+
+    if df["单价"].isna().all() and not df["销售额"].isna().all():
+        df["单价"] = df["销售额"] / df["销量"].replace(0, pd.NA)
+
     df = df.dropna(subset=["销量", "销售额"])
     df["销量"] = df["销量"].astype(int)
     df["单价"] = df["单价"].fillna(0).astype(float)
+    df = df[(df["销量"] > 0) & (df["销售额"] >= 0)]
+
+    skipped_count = raw_count - len(df)
+    if df.empty:
+        raise ValueError("没有可导入的有效销售记录，请检查字段映射是否正确")
 
     db.query(SalesRecord).delete()
 
@@ -174,4 +316,8 @@ def import_with_mapping(temp_id: str, mapping: dict, db: Session) -> int:
 
     db.add_all(records)
     db.commit()
-    return len(records)
+    return {
+        "count": len(records),
+        "skipped_count": skipped_count,
+        "message": f"成功导入 {len(records)} 条数据，跳过 {skipped_count} 条无效或非销售记录",
+    }

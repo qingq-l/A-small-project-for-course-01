@@ -14,13 +14,13 @@
           :auto-upload="false"
           :show-file-list="false"
           :on-change="handleFileChange"
-          accept=".csv,.xlsx,.xls"
+          accept=".csv,.xlsx,.xls,.txt,.tsv"
         >
           <el-icon class="upload-icon"><UploadFilled /></el-icon>
           <div class="upload-text">
             将 CSV / Excel 文件拖拽至此，或 <em>点击浏览</em>
           </div>
-          <div class="upload-hint">支持 .csv, .xlsx, .xls 格式</div>
+          <div class="upload-hint">支持 .csv, .xlsx, .xls, .txt, .tsv 格式</div>
         </el-upload>
 
         <div v-if="uploadInfo" class="upload-info">
@@ -48,10 +48,26 @@
         <el-tag size="small" type="success" style="margin-left: auto;" v-if="hasData">已导入</el-tag>
         <el-tag size="small" type="warning" style="margin-left: auto;" v-else>待导入</el-tag>
       </div>
+      <div class="mapping-alerts" v-if="mappingWarnings.length">
+        <el-alert
+          v-for="warning in mappingWarnings"
+          :key="warning"
+          :title="warning"
+          type="warning"
+          show-icon
+          :closable="false"
+        />
+      </div>
       <div class="mapping-body">
-        <div class="mapping-item" v-for="field in fieldMappings" :key="field.label">
-          <span class="field-label">{{ field.label }}</span>
-          <el-select v-model="field.column" placeholder="选择对应列" size="small" clearable style="width: 180px;">
+        <div class="mapping-item" v-for="field in fieldMappings" :key="field.key">
+          <div class="field-meta">
+            <span class="field-label">{{ field.label }}</span>
+            <el-tag size="small" :type="field.required ? 'danger' : 'info'" effect="plain">
+              {{ field.required ? '必填' : '可选' }}
+            </el-tag>
+            <span class="field-desc">{{ field.description }}</span>
+          </div>
+          <el-select v-model="field.column" placeholder="选择对应列" size="small" clearable style="width: 180px;" @change="refreshMappingWarnings">
             <el-option v-for="col in uploadInfo.columns" :key="col" :label="col" :value="col" />
           </el-select>
         </div>
@@ -60,6 +76,50 @@
         <el-button type="primary" @click="applyMapping" :loading="importing">
           <el-icon><Check /></el-icon>{{ hasData ? '重新导入' : '导入数据' }}
         </el-button>
+      </div>
+    </div>
+
+    <div class="quality-section premium-card" v-if="hasData && qualityReport">
+      <div class="card-header">
+        <el-icon><DataAnalysis /></el-icon>
+        <span>数据质量评分</span>
+        <el-tag size="small" :type="qualityTagType" style="margin-left: auto;">{{ qualityReport.level }}</el-tag>
+      </div>
+      <div class="quality-body">
+        <div class="quality-score">
+          <el-progress
+            type="dashboard"
+            :percentage="qualityReport.score"
+            :color="qualityScoreColor"
+            :width="120"
+          />
+          <div class="quality-score-desc">
+            <div class="quality-score-title">{{ qualityReport.score }} 分</div>
+            <div class="quality-score-sub">共 {{ qualityReport.total_records }} 条记录，发现 {{ qualityReport.issue_count }} 类问题</div>
+          </div>
+        </div>
+
+        <div class="quality-checks">
+          <div class="quality-check" v-for="check in qualityReport.checks" :key="check.name">
+            <span>{{ check.name }}</span>
+            <strong>{{ check.value }}</strong>
+          </div>
+        </div>
+
+        <div class="quality-issues">
+          <div class="quality-issue" v-for="issue in qualityReport.issues" :key="issue.title">
+            <div class="issue-main">
+              <el-tag size="small" :type="getSeverityType(issue.severity)">{{ severityTextMap[issue.severity] }}</el-tag>
+              <span>{{ issue.title }}</span>
+            </div>
+            <div class="issue-meta">{{ issue.count }} 条，占比 {{ issue.ratio }}%</div>
+            <div class="issue-suggestion">{{ issue.suggestion }}</div>
+          </div>
+          <div class="quality-ok" v-if="qualityReport.issues.length === 0">
+            <el-icon><CircleCheck /></el-icon>
+            <span>{{ qualityReport.suggestions[0] }}</span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -92,7 +152,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 
@@ -100,44 +160,162 @@ const hasData = ref(false)
 const importing = ref(false)
 const uploadInfo = ref(null)
 const previewData = ref([])
+const qualityReport = ref(null)
+const fieldDefinitions = ref([])
+const fieldMappings = ref([])
+const mappingWarnings = ref([])
+const canImportMapping = ref(false)
+let mappingCheckRequestId = 0
 
 const notifyDataChanged = () => {
   window.dispatchEvent(new Event('data-changed'))
 }
 
-const STANDARD_FIELDS = ['日期', '商品名称', '品类', '销量', '销售额', '单价']
-const AUTO_MAP_KEYWORDS = {
-  '日期': ['日期', '时间', 'date', 'Date', 'DATE', 'order_date', 'sale_date', '下单时间'],
-  '商品名称': ['商品', '产品', '名称', 'product', 'Product', 'item', 'Item', '商品名', '品名'],
-  '品类': ['品类', '分类', '类别', 'category', 'Category', '类型'],
-  '销量': ['销量', '数量', 'quantity', 'Quantity', 'qty', 'QTY', '销售数量', '订单量'],
-  '销售额': ['销售额', '金额', 'amount', 'Amount', 'revenue', 'Revenue', 'total', '总价', '收入'],
-  '单价': ['单价', '价格', 'price', 'Price', 'unit_price', '售价']
+const resetFieldMappings = (fields = fieldDefinitions.value) => {
+  fieldMappings.value = fields.map(field => ({ ...field, column: '' }))
 }
-
-const fieldMappings = ref(
-  STANDARD_FIELDS.map(label => ({ label, column: '' }))
-)
 
 const previewColumns = computed(() => {
   if (!previewData.value.length) return []
   return Object.keys(previewData.value[0])
 })
 
+const qualityScoreColor = computed(() => {
+  const score = qualityReport.value?.score || 0
+  if (score >= 90) return '#10b981'
+  if (score >= 75) return '#409eff'
+  if (score >= 60) return '#f59e0b'
+  return '#f56c6c'
+})
+
+const qualityTagType = computed(() => {
+  const score = qualityReport.value?.score || 0
+  if (score >= 90) return 'success'
+  if (score >= 75) return 'primary'
+  if (score >= 60) return 'warning'
+  return 'danger'
+})
+
+const severityTextMap = { high: '高', medium: '中', low: '低' }
+
+const getSeverityType = (severity) => {
+  if (severity === 'high') return 'danger'
+  if (severity === 'medium') return 'warning'
+  return 'info'
+}
+
 const getColumnWidth = (col) => {
   const widths = { '日期': 120, '品类': 100, '销量': 80, '销售额': 110, '单价': 80 }
   return widths[col] || undefined
 }
 
-const autoMapColumns = (columns) => {
+const buildMappingPayload = () => {
+  const mapping = {}
   fieldMappings.value.forEach(field => {
-    const keywords = AUTO_MAP_KEYWORDS[field.label] || []
-    const matched = columns.find(col => {
-      const lower = col.toLowerCase()
-      return keywords.some(kw => lower === kw.toLowerCase() || lower.includes(kw.toLowerCase()))
-    })
-    field.column = matched || ''
+    if (field.column) mapping[field.key] = field.column
   })
+  return mapping
+}
+
+const refreshMappingWarnings = async (preset = null) => {
+  if (preset) {
+    mappingWarnings.value = preset.mapping_warnings || []
+    canImportMapping.value = Boolean(preset.can_import)
+    return preset
+  }
+
+  const requestId = ++mappingCheckRequestId
+  try {
+    const { data } = await axios.post('/api/data/mapping-check', {
+      mapping: buildMappingPayload()
+    })
+    if (requestId !== mappingCheckRequestId) {
+      return data
+    }
+    mappingWarnings.value = data.mapping_warnings || []
+    canImportMapping.value = Boolean(data.can_import)
+    return data
+  } catch (e) {
+    if (requestId === mappingCheckRequestId) {
+      mappingWarnings.value = ['字段映射校验失败，请稍后重试。']
+      canImportMapping.value = false
+    }
+    return null
+  }
+}
+
+const canApplyCurrentMapping = () => canImportMapping.value
+
+const applySuggestedMapping = async ({
+  suggestedMapping = {},
+  columns = [],
+  mappingFields = null,
+  mappingWarnings: warnings = [],
+  canImport = null
+}) => {
+  if (Array.isArray(mappingFields) && mappingFields.length) {
+    fieldDefinitions.value = mappingFields
+  }
+  resetFieldMappings(fieldDefinitions.value)
+
+  fieldMappings.value.forEach(field => {
+    const suggested = suggestedMapping[field.label]
+    field.column = columns.includes(suggested) ? suggested : ''
+  })
+
+  const hasPreset = Array.isArray(warnings) && typeof canImport === 'boolean'
+  if (hasPreset) {
+    await refreshMappingWarnings({
+      mapping_warnings: warnings,
+      can_import: canImport
+    })
+    return
+  }
+  await refreshMappingWarnings()
+}
+
+const applyDirectMapping = async (columns = []) => {
+  resetFieldMappings(fieldDefinitions.value)
+  fieldMappings.value.forEach(field => {
+    field.column = columns.includes(field.label) ? field.label : ''
+  })
+  await refreshMappingWarnings()
+}
+
+const loadMappingMeta = async () => {
+  const { data } = await axios.get('/api/data/mapping-meta')
+  fieldDefinitions.value = data.mapping_fields || []
+  resetFieldMappings(fieldDefinitions.value)
+}
+
+const fetchQuality = async () => {
+  try {
+    const { data } = await axios.get('/api/data/quality')
+    qualityReport.value = data
+  } catch (e) {
+    qualityReport.value = null
+  }
+}
+
+const loadExistingData = async () => {
+  try {
+    await loadMappingMeta()
+    const { data: status } = await axios.get('/api/data/status')
+    if (!status.loaded) return
+    const { data: preview } = await axios.get('/api/data/preview')
+    previewData.value = preview
+    uploadInfo.value = {
+      temp_id: null,
+      filename: '当前数据库数据',
+      row_count: status.total_records,
+      columns: status.columns
+    }
+    await applyDirectMapping(status.columns || previewColumns.value)
+    hasData.value = true
+    await fetchQuality()
+  } catch (e) {
+    console.error('已有数据加载失败', e)
+  }
 }
 
 const handleFileChange = async (uploadFile) => {
@@ -152,10 +330,20 @@ const handleFileChange = async (uploadFile) => {
       columns: data.columns
     }
     previewData.value = data.preview
-    autoMapColumns(data.columns)
+    await applySuggestedMapping({
+      suggestedMapping: data.suggested_mapping,
+      columns: data.columns,
+      mappingFields: data.mapping_fields,
+      mappingWarnings: data.mapping_warnings,
+      canImport: data.can_import ?? data.can_auto_import
+    })
     hasData.value = false
     ElMessage.success(`文件解析成功：${data.row_count} 行，${data.columns.length} 列`)
-    await applyMapping()
+    if (data.can_auto_import && canApplyCurrentMapping()) {
+      await applyMapping()
+    } else {
+      ElMessage.warning('已完成预览和字段识别，请确认映射后手动导入')
+    }
   } catch (e) {
     const msg = e.response?.data?.detail || '文件上传失败'
     ElMessage.error(msg)
@@ -165,13 +353,11 @@ const handleFileChange = async (uploadFile) => {
 const applyMapping = async () => {
   if (!uploadInfo.value) return
 
-  const mapping = {}
-  fieldMappings.value.forEach(f => {
-    if (f.column) mapping[f.label] = f.column
-  })
+  const mapping = buildMappingPayload()
+  await refreshMappingWarnings()
 
-  if (!mapping['日期'] || !mapping['商品名称']) {
-    ElMessage.warning('至少需要映射"日期"和"商品名称"字段')
+  if (!canApplyCurrentMapping()) {
+    ElMessage.warning('至少需要映射日期、商品名称、销量，并提供销售额或单价')
     return
   }
 
@@ -184,6 +370,8 @@ const applyMapping = async () => {
     hasData.value = true
     const { data: dbPreview } = await axios.get('/api/data/preview')
     previewData.value = dbPreview
+    await fetchQuality()
+    mappingWarnings.value = data.skipped_count > 0 ? [`导入时跳过 ${data.skipped_count} 条无效或非销售记录。`] : []
     ElMessage.success(data.message)
     notifyDataChanged()
   } catch (e) {
@@ -196,18 +384,20 @@ const applyMapping = async () => {
 
 const generateSample = async () => {
   try {
-    await axios.post('/api/data/sample')
+    const { data: sampleResult } = await axios.post('/api/data/sample')
     const { data: preview } = await axios.get('/api/data/preview')
     previewData.value = preview
+    const previewFieldColumns = preview.length ? Object.keys(preview[0]) : fieldDefinitions.value.map(field => field.label)
     uploadInfo.value = {
       temp_id: null,
       filename: '样本数据',
-      row_count: preview.length,
-      columns: STANDARD_FIELDS
+      row_count: sampleResult.count,
+      columns: previewFieldColumns
     }
-    fieldMappings.value.forEach(f => { f.column = f.label })
+    await applyDirectMapping(previewFieldColumns)
     hasData.value = true
-    ElMessage.success(`已生成并加载 ${preview.length} 条样本数据`)
+    await fetchQuality()
+    ElMessage.success(`已生成并加载 ${sampleResult.count} 条样本数据`)
     notifyDataChanged()
   } catch (e) {
     ElMessage.error('数据生成失败，请确认后端已启动')
@@ -220,13 +410,18 @@ const clearData = async () => {
     hasData.value = false
     uploadInfo.value = null
     previewData.value = []
-    fieldMappings.value.forEach(f => { f.column = '' })
+    qualityReport.value = null
+    resetFieldMappings()
+    mappingWarnings.value = []
+    canImportMapping.value = false
     ElMessage.success('数据已清空')
     notifyDataChanged()
   } catch (e) {
     ElMessage.error('清空失败')
   }
 }
+
+onMounted(loadExistingData)
 </script>
 
 <style scoped>
@@ -248,10 +443,30 @@ const clearData = async () => {
 .upload-info { display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bg-hover); border-radius: 10px; font-size: 14px; color: var(--text-secondary); }
 .upload-actions { display: flex; gap: 12px; }
 
+.mapping-alerts { padding: 14px 20px 0; display: flex; flex-direction: column; gap: 8px; }
 .mapping-body { padding: 20px; display: flex; flex-wrap: wrap; gap: 16px; }
-.mapping-item { display: flex; align-items: center; gap: 10px; }
-.field-label { font-size: 14px; color: var(--text-tertiary); font-weight: 600; min-width: 70px; }
+.mapping-item { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--bg-hover); border: 1px solid var(--border-light); border-radius: 12px; }
+.field-meta { display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 8px; min-width: 220px; }
+.field-label { font-size: 14px; color: var(--text-tertiary); font-weight: 700; }
+.field-desc { grid-column: 1 / -1; font-size: 12px; color: var(--text-muted); line-height: 1.5; }
 .mapping-footer { padding: 12px 20px 20px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-light); }
+
+.quality-body { padding: 20px; display: grid; grid-template-columns: 280px 1fr 1.4fr; gap: 18px; align-items: stretch; }
+.quality-score { display: flex; align-items: center; gap: 14px; padding: 14px; background: var(--bg-hover); border: 1px solid var(--border-light); border-radius: 12px; }
+.quality-score-title { font-size: 22px; font-weight: 800; color: var(--text-primary); margin-bottom: 4px; }
+.quality-score-sub { font-size: 12px; line-height: 1.6; color: var(--text-muted); }
+.quality-checks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.quality-check { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 12px 14px; background: var(--bg-hover); border: 1px solid var(--border-light); border-radius: 10px; }
+.quality-check span { font-size: 12px; color: var(--text-muted); }
+.quality-check strong { font-size: 16px; color: var(--text-primary); }
+.quality-issues { max-height: 190px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.quality-issues::-webkit-scrollbar { width: 3px; }
+.quality-issues::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.08); border-radius: 3px; }
+.quality-issue { padding: 10px 12px; border: 1px solid var(--border-light); border-radius: 10px; background: var(--bg-card-solid); }
+.issue-main { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.issue-meta { font-size: 12px; color: var(--text-placeholder); margin-top: 5px; }
+.issue-suggestion { font-size: 12px; color: var(--text-muted); line-height: 1.6; margin-top: 4px; }
+.quality-ok { display: flex; align-items: center; gap: 8px; justify-content: center; height: 100%; min-height: 120px; color: #10b981; font-size: 14px; background: rgba(16,185,129,0.08); border-radius: 10px; border: 1px solid rgba(16,185,129,0.16); }
 
 .preview-body { padding: 16px; overflow-x: auto; }
 

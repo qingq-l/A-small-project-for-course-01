@@ -15,7 +15,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-value">{{ stats.totalOrders }}</div>
-        <div class="stat-label">订单总数</div>
+        <div class="stat-label">数据总记录</div>
       </div>
       <div class="stat-card">
         <div class="stat-value">{{ stats.dataUpdated }}</div>
@@ -102,4 +102,25 @@ onUnmounted(() => {
 .theme-toggle:hover { background: var(--sidebar-stat-hover); color: #409eff; }
 .system-info { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); background: var(--sidebar-stat-bg); padding: 12px 16px; border-radius: 10px; }
 .system-info .el-icon { color: #10b981; }
+
+@media (max-width: 1100px) {
+  .sidebar {
+    width: 280px;
+    padding: 20px;
+  }
+
+  .header-title {
+    font-size: 17px;
+  }
+
+  .stat-card {
+    padding: 14px 16px;
+  }
+}
+
+@media (max-width: 820px) {
+  .sidebar {
+    display: none;
+  }
+}
 </style>

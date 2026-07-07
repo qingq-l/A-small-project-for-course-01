@@ -12,7 +12,7 @@ def get_metrics(db: Session = Depends(get_db)):
 
 
 @router.get("/trend")
-def get_trend(period: str = Query("week", pattern="^(week|month)$"), db: Session = Depends(get_db)):
+def get_trend(period: str = Query("auto", pattern="^(auto|day|week|month)$"), db: Session = Depends(get_db)):
     return analysis.get_trend(db, period=period)
 
 
@@ -29,3 +29,13 @@ def get_top10(db: Session = Depends(get_db)):
 @router.get("/table")
 def get_table(limit: int = Query(20, le=100), db: Session = Depends(get_db)):
     return analysis.get_table_data(db, limit=limit)
+
+
+@router.get("/abc")
+def get_abc(db: Session = Depends(get_db)):
+    return analysis.get_abc_analysis(db)
+
+
+@router.get("/forecast")
+def get_forecast(horizon: int | None = Query(None, ge=1, le=30), db: Session = Depends(get_db)):
+    return analysis.get_sales_forecast(db, horizon=horizon)

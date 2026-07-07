@@ -4,12 +4,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import init_db
+from .services import memory_service
 from .routers import data, dashboard, chat
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    memory_service.initialize_memory_backend()
     yield
 
 

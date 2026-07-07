@@ -30,7 +30,7 @@
 
         <section class="report-section">
           <h2 class="section-title">二、销售趋势分析</h2>
-          <p class="section-desc">近7天销售额与订单数变化趋势</p>
+          <p class="section-desc">按文件时间跨度自动选择粒度的销售额与订单数变化趋势</p>
           <div class="chart-container">
             <EChart :option="trendOption" />
           </div>
@@ -79,7 +79,7 @@
         </section>
 
         <section class="report-section">
-          <h2 class="section-title">三、近期销售明细</h2>
+          <h2 class="section-title">三、样本窗口销售明细</h2>
           <table class="report-table">
             <thead>
               <tr><th>日期</th><th>商品</th><th>品类</th><th>销量</th><th>销售额</th></tr>
@@ -119,6 +119,31 @@
                     <EChart :option="msg.chart_data" />
                   </div>
                 </template>
+                <template v-else-if="msg.msg_type === 'agent' && msg.chart_data?.events">
+                  <div class="assistant-report">
+                    <div class="assistant-report-title">经营分析助理</div>
+                    <div
+                      v-for="(block, blockIndex) in getAssistantReportBlocks(msg)"
+                      :key="`assistant-report-${msg.id}-${blockIndex}`"
+                      :class="['assistant-block', `assistant-block-${block.type}`]"
+                    >
+                      <template v-if="block.type === 'text'">
+                        <div class="assistant-block-title" v-if="block.title">{{ block.title }}</div>
+                        <p class="assistant-block-text">{{ block.content }}</p>
+                      </template>
+                      <template v-else-if="block.type === 'chart'">
+                        <div class="assistant-block-title">{{ block.title || '分析图表' }}</div>
+                        <div class="chart-container chart-small">
+                          <EChart :option="block.option" />
+                        </div>
+                      </template>
+                      <template v-else-if="block.type === 'final'">
+                        <div class="assistant-final-title">综合建议</div>
+                        <p class="assistant-block-text">{{ block.content }}</p>
+                      </template>
+                    </div>
+                  </div>
+                </template>
                 <template v-else>{{ msg.content }}</template>
               </div>
             </div>
@@ -128,10 +153,10 @@
         <section class="report-section" v-if="hasChartMessages">
           <h2 class="section-title">分析图表汇总</h2>
           <div class="charts-grid">
-            <div v-for="msg in chartMessages" :key="msg.id" class="chart-grid-item">
-              <div class="chart-grid-title">{{ msg.chart_title }}</div>
+            <div v-for="(item, index) in chartMessages" :key="`chart-summary-${index}`" class="chart-grid-item">
+              <div class="chart-grid-title">{{ item.title }}</div>
               <div class="chart-container chart-small">
-                <EChart :option="msg.chart_data" />
+                <EChart :option="item.option" />
               </div>
             </div>
           </div>
@@ -179,10 +204,51 @@ const now = computed(() => {
 
 const totalSales = computed(() => topProducts.value.reduce((s, p) => s + p.sales, 0))
 
-const chartMessages = computed(() =>
-  props.sessionMessages.filter(m => m.msg_type === 'chart' && m.chart_data)
-)
+const chartMessages = computed(() => {
+  const items = []
+  for (const msg of props.sessionMessages) {
+    if (msg.msg_type === 'chart' && msg.chart_data) {
+      items.push({ title: msg.chart_title || '数据图表', option: msg.chart_data })
+    }
+    if (msg.msg_type === 'agent' && msg.chart_data?.events) {
+      for (const block of getAssistantReportBlocks(msg)) {
+        if (block.type === 'chart') {
+          items.push({ title: block.title || '分析图表', option: block.option })
+        }
+      }
+    }
+  }
+  return items
+})
 const hasChartMessages = computed(() => chartMessages.value.length > 0)
+
+const getAssistantReportBlocks = (msg) => {
+  const blocks = []
+  for (const event of msg.chart_data?.events || []) {
+    if (event.type === 'tool_result') {
+      blocks.push({
+        type: 'text',
+        title: event.title?.replace('观察结果：', ''),
+        content: event.content
+      })
+    } else if (event.type === 'chart' && event.chart_data) {
+      blocks.push({
+        type: 'chart',
+        title: event.chart_title || event.title,
+        option: event.chart_data
+      })
+    } else if (event.type === 'final_answer') {
+      blocks.push({
+        type: 'final',
+        content: event.content || msg.content
+      })
+    }
+  }
+  if (!blocks.some(block => block.type === 'final') && msg.content) {
+    blocks.push({ type: 'final', content: msg.content })
+  }
+  return blocks
+}
 
 const trendOption = computed(() => ({
   tooltip: { trigger: 'axis' },
@@ -303,6 +369,14 @@ defineExpose({ reportRef })
 .is-ai .record-role { color: #10b981; }
 .record-content { flex: 1; font-size: 13px; line-height: 1.7; color: var(--text-secondary); white-space: pre-wrap; }
 .record-chart-title { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; }
+.assistant-report { display: flex; flex-direction: column; gap: 12px; white-space: normal; }
+.assistant-report-title { font-size: 14px; font-weight: 800; color: var(--text-primary); padding-bottom: 8px; border-bottom: 1px solid var(--border-light); }
+.assistant-block { break-inside: avoid; page-break-inside: avoid; }
+.assistant-block-text { margin: 0; font-size: 13px; line-height: 1.8; color: var(--text-secondary); white-space: pre-wrap; }
+.assistant-block-title { font-size: 13px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; }
+.assistant-block-chart { background: var(--bg-hover); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; }
+.assistant-block-final { background: var(--bg-hover); border: 1px solid var(--border-light); border-radius: 8px; padding: 12px; }
+.assistant-final-title { font-size: 13px; font-weight: 800; color: var(--text-primary); margin-bottom: 6px; }
 
 .charts-grid { display: grid; grid-template-columns: 1fr; gap: 20px; margin-top: 12px; }
 .chart-grid-item { background: var(--bg-hover); border-radius: 8px; padding: 12px; border: 1px solid var(--border-light); }

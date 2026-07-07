@@ -4,7 +4,8 @@ from pathlib import Path
 
 class DockerDeliveryDocsTests(unittest.TestCase):
     def test_docker_delivery_guide_mentions_required_commands(self):
-        guide_text = Path("../docs/docker-delivery.md").read_text(encoding="utf-8")
+        guide_path = Path(__file__).resolve().parents[2] / "docs" / "docker-delivery.md"
+        guide_text = guide_path.read_text(encoding="utf-8")
 
         expected_tokens = [
             "docker compose up --build",

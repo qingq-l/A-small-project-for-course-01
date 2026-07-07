@@ -11,6 +11,8 @@ class Settings:
     MEMORY_BACKEND: str = os.getenv("MEMORY_BACKEND", "sqlite").strip().lower()
     MEMORY_DATABASE_URL: str = os.getenv("MEMORY_DATABASE_URL", "sqlite:///./memory_data.db")
     MEMORY_VECTOR_DIM: int = int(os.getenv("MEMORY_VECTOR_DIM", "128"))
+    MEMORY_INIT_MAX_ATTEMPTS: int = int(os.getenv("MEMORY_INIT_MAX_ATTEMPTS", "1"))
+    MEMORY_INIT_RETRY_SECONDS: float = float(os.getenv("MEMORY_INIT_RETRY_SECONDS", "2"))
     CORS_ORIGINS: list[str] = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
     DEEPSEEK_API_KEY: str = os.getenv("DEEPSEEK_API_KEY", "")
     DEEPSEEK_BASE_URL: str = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")

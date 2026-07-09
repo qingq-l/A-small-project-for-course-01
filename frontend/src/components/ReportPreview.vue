@@ -252,8 +252,9 @@ const getAssistantReportBlocks = (msg) => {
 
 const trendOption = computed(() => ({
   tooltip: { trigger: 'axis' },
-  grid: { left: 50, right: 15, top: 15, bottom: 30 },
-  xAxis: { type: 'category', data: trendData.value.dates, axisLabel: { fontSize: 11 } },
+  legend: { data: ['销售额', '订单数'], bottom: 0, textStyle: { fontSize: 11 } },
+  grid: { left: 50, right: 15, top: 15, bottom: 42 },
+  xAxis: { type: 'category', data: trendData.value.dates, axisLabel: { fontSize: 11, hideOverlap: true } },
   yAxis: { type: 'value', axisLabel: { fontSize: 11 } },
   series: [
     { name: '销售额', type: 'line', smooth: true, data: trendData.value.sales, lineStyle: { width: 2, color: '#409eff' }, itemStyle: { color: '#409eff' }, areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: 'rgba(64,158,255,0.2)' }, { offset: 1, color: 'rgba(64,158,255,0)' }] } } },
@@ -296,7 +297,7 @@ const fetchData = async () => {
     if (props.templateType === 'monthly') {
       requests.push(
         axios.get('/api/dashboard/metrics'),
-        axios.get('/api/dashboard/trend?period=week')
+        axios.get('/api/dashboard/trend')
       )
     }
     if (props.templateType === 'product') {

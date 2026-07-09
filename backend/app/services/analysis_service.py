@@ -697,12 +697,15 @@ def get_business_recommendations(db: Session, days: int = 30) -> list[dict]:
     return recommendations[:5]
 
 
-def get_abc_analysis(db: Session, days: int | None = None, chart_limit: int = 30, item_limit: int = 20, min_cumulative_rate: float = 80) -> dict:
+def get_abc_analysis(db: Session, days: int | None = None, chart_limit: int = 40, item_limit: int = 180, min_cumulative_rate: float = 80) -> dict:
     rows = (
         _records_query(db, days=days)
         .with_entities(
             SalesRecord.product_name,
+            func.max(SalesRecord.category).label("category"),
             func.coalesce(func.sum(SalesRecord.amount), 0).label("amount"),
+            func.coalesce(func.sum(SalesRecord.quantity), 0).label("quantity"),
+            func.count(SalesRecord.id).label("order_count"),
         )
         .group_by(SalesRecord.product_name)
         .order_by(func.sum(SalesRecord.amount).desc())
@@ -711,6 +714,7 @@ def get_abc_analysis(db: Session, days: int | None = None, chart_limit: int = 30
     if not rows:
         return {
             "items": [],
+            "level_items": {"A": [], "B": [], "C": []},
             "summary": {"A": 0, "B": 0, "C": 0},
             "product_names": [],
             "amounts": [],
@@ -746,6 +750,9 @@ def get_abc_analysis(db: Session, days: int | None = None, chart_limit: int = 30
         items.append({
             "product": display_product_name(name),
             "raw_product": name,
+            "category": row.category or "未分类",
+            "quantity": int(row.quantity or 0),
+            "order_count": int(row.order_count or 0),
             "amount": round(amount, 2),
             "contribution_rate": round(contribution_rate, 1),
             "cumulative_rate": round(cumulative_rate, 1),
@@ -768,8 +775,16 @@ def get_abc_analysis(db: Session, days: int | None = None, chart_limit: int = 30
             "cumulative_rate": 100.0,
             "level": "C",
         })
+    level_item_limit = max(8, item_limit // 3)
+    level_items = {
+        level: [item for item in items if item["level"] == level][:level_item_limit]
+        for level in ("A", "B", "C")
+    }
+    sampled_items = [item for level in ("A", "B", "C") for item in level_items[level]]
     return {
-        "items": items[:item_limit],
+        "items": sampled_items,
+        "level_items": level_items,
+        "level_item_limit": level_item_limit,
         "summary": summary,
         "product_names": [item["product"] for item in chart_items],
         "amounts": [item["amount"] for item in chart_items],

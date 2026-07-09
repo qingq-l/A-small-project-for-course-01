@@ -103,7 +103,8 @@
       <div class="table-card premium-card">
         <div class="card-header">
           <el-icon><Grid /></el-icon>
-          <span>数据明细</span>
+          <span>样本记录明细</span>
+          <el-tag size="small" effect="plain" style="margin-left: auto;">最新 20 条</el-tag>
         </div>
         <div class="table-body">
           <el-table :data="tableData" stripe size="small" max-height="280" style="width: 100%" :default-sort="{ prop: 'quantity', order: 'descending' }">
@@ -138,35 +139,59 @@
         </div>
         <div class="abc-summary-body">
           <div class="abc-levels">
-            <div class="abc-level level-a">
+            <div
+              :class="['abc-level', 'level-a', { active: activeAbcLevel === 'A' }]"
+              role="button"
+              @click="activeAbcLevel = 'A'"
+            >
               <span class="level-name">A 类</span>
               <strong>{{ abcData.summary.A || 0 }}</strong>
               <span>核心贡献</span>
             </div>
-            <div class="abc-level level-b">
+            <div
+              :class="['abc-level', 'level-b', { active: activeAbcLevel === 'B' }]"
+              role="button"
+              @click="activeAbcLevel = 'B'"
+            >
               <span class="level-name">B 类</span>
               <strong>{{ abcData.summary.B || 0 }}</strong>
               <span>潜力培育</span>
             </div>
-            <div class="abc-level level-c">
+            <div
+              :class="['abc-level', 'level-c', { active: activeAbcLevel === 'C' }]"
+              role="button"
+              @click="activeAbcLevel = 'C'"
+            >
               <span class="level-name">C 类</span>
               <strong>{{ abcData.summary.C || 0 }}</strong>
               <span>动销优化</span>
             </div>
           </div>
 
+          <div class="abc-filter-header">
+            <span>{{ activeAbcLevel }} 类商品明细</span>
+            <el-tag size="small" :type="getLevelTagType(activeAbcLevel)" effect="plain">
+              展示 {{ abcFilteredItems.length }} / {{ abcActiveTotal }} 项
+            </el-tag>
+          </div>
+
           <div class="abc-products">
-            <div class="abc-product" v-for="item in abcTopItems" :key="item.product">
+            <div class="abc-product" v-for="item in abcFilteredItems" :key="`${item.level}-${item.raw_product || item.product}`">
               <div class="abc-product-main">
                 <el-tag size="small" :type="getLevelTagType(item.level)">{{ item.level }}</el-tag>
                 <span>{{ item.product }}</span>
+              </div>
+              <div class="abc-product-stats">
+                <span>{{ item.category || '未分类' }}</span>
+                <span>¥{{ formatNumber(item.amount) }}</span>
+                <span>{{ item.quantity || 0 }} 件</span>
               </div>
               <div class="abc-product-meta">
                 <span>贡献 {{ item.contribution_rate }}%</span>
                 <span>累计 {{ item.cumulative_rate }}%</span>
               </div>
             </div>
-            <div class="abc-empty" v-if="abcTopItems.length === 0">暂无 ABC 分析数据</div>
+            <div class="abc-empty" v-if="abcFilteredItems.length === 0">暂无 {{ activeAbcLevel }} 类商品明细</div>
           </div>
         </div>
       </div>
@@ -185,7 +210,8 @@ const trendData = ref({ dates: [], sales: [], orders: [], granularity_label: '�
 const categoryData = ref([])
 const topProducts = ref([])
 const tableData = ref([])
-const abcData = ref({ items: [], summary: { A: 0, B: 0, C: 0 }, product_names: [], amounts: [], cumulative_rates: [], display_rule: '', display_core_count: 0 })
+const abcData = ref({ items: [], level_items: { A: [], B: [], C: [] }, summary: { A: 0, B: 0, C: 0 }, product_names: [], amounts: [], cumulative_rates: [], display_rule: '', display_core_count: 0 })
+const activeAbcLevel = ref('A')
 const forecastData = ref({
   combined_dates: [],
   actual_series: [],
@@ -229,13 +255,13 @@ const pieOption = computed(() => ({
 
 const forecastOption = computed(() => ({
   tooltip: { trigger: 'axis', backgroundColor: 'rgba(255,255,255,0.96)', borderColor: '#e2e8f0', textStyle: { color: '#1d2129', fontSize: 12 } },
-  legend: { data: ['历史销售额', '预测销售额'], bottom: 0, textStyle: { color: '#64748b', fontSize: 11 } },
-  grid: { left: 56, right: 18, top: 18, bottom: 48 },
+  legend: { data: ['历史销售额', '预测销售额'], bottom: 4, textStyle: { color: '#64748b', fontSize: 11 } },
+  grid: { left: 56, right: 18, top: 18, bottom: 78 },
   xAxis: {
     type: 'category',
     data: forecastData.value.combined_dates,
     axisLine: { lineStyle: { color: '#e2e8f0' } },
-    axisLabel: { color: '#94a3b8', fontSize: 10, rotate: 30 }
+    axisLabel: { color: '#94a3b8', fontSize: 10, rotate: 35, margin: 14, hideOverlap: true }
   },
   yAxis: {
     type: 'value',
@@ -251,20 +277,28 @@ const forecastOption = computed(() => ({
 
 const paretoOption = computed(() => ({
   tooltip: { trigger: 'axis', backgroundColor: 'rgba(255,255,255,0.96)', borderColor: '#e2e8f0', textStyle: { color: '#1d2129', fontSize: 12 } },
-  legend: { data: ['销售额', '累计占比'], bottom: 0, textStyle: { color: '#64748b', fontSize: 11 } },
-  grid: { left: 56, right: 48, top: 18, bottom: 58 },
+  legend: { data: ['销售额', '累计占比'], bottom: 4, textStyle: { color: '#64748b', fontSize: 11 } },
+  grid: { left: 56, right: 48, top: 18, bottom: 96 },
   xAxis: {
     type: 'category',
     data: abcData.value.product_names,
     axisLine: { lineStyle: { color: '#e2e8f0' } },
-    axisLabel: { color: '#94a3b8', fontSize: 10, rotate: 35 }
+    axisLabel: {
+      color: '#94a3b8',
+      fontSize: 10,
+      rotate: 45,
+      margin: 16,
+      interval: 0,
+      hideOverlap: true,
+      formatter: value => value && value.length > 8 ? `${value.slice(0, 8)}...` : value
+    }
   },
   yAxis: [
     { type: 'value', name: '销售额', axisLine: { show: false }, splitLine: { lineStyle: { color: '#f1f5f9' } }, axisLabel: { color: '#94a3b8', formatter: v => v >= 10000 ? (v / 10000).toFixed(1) + 'w' : v } },
     { type: 'value', name: '累计占比', min: 0, max: 100, axisLine: { show: false }, splitLine: { show: false }, axisLabel: { color: '#94a3b8', formatter: '{value}%' } }
   ],
   series: [
-    { name: '销售额', type: 'bar', data: abcData.value.amounts, itemStyle: { color: '#409eff', borderRadius: [4, 4, 0, 0] }, barWidth: 16 },
+    { name: '销售额', type: 'bar', data: abcData.value.amounts, itemStyle: { color: '#409eff', borderRadius: [4, 4, 0, 0] }, barWidth: 12 },
     { name: '累计占比', type: 'line', yAxisIndex: 1, data: abcData.value.cumulative_rates, smooth: true, symbol: 'circle', symbolSize: 5, lineStyle: { width: 3, color: '#f59e0b' }, itemStyle: { color: '#f59e0b' } }
   ]
 }))
@@ -277,7 +311,9 @@ const displayProducts = computed(() =>
   }))
 )
 
-const abcTopItems = computed(() => abcData.value.items.slice(0, 6))
+const abcLevelItems = computed(() => abcData.value.level_items?.[activeAbcLevel.value] || abcData.value.items.filter(item => item.level === activeAbcLevel.value))
+const abcFilteredItems = computed(() => abcLevelItems.value)
+const abcActiveTotal = computed(() => abcData.value.summary?.[activeAbcLevel.value] || 0)
 const forecastSummary = computed(() => forecastData.value.summary)
 const trendTextMap = { up: '上升', down: '下降', flat: '平稳' }
 const dataAsOfText = computed(() => dataStatus.value.latest_date || '数据最新日期')
@@ -303,7 +339,7 @@ const fetchAll = async () => {
       axios.get('/api/dashboard/category'),
       axios.get('/api/dashboard/top10'),
       axios.get('/api/dashboard/table'),
-      axios.get('/api/dashboard/abc'),
+      axios.get('/api/dashboard/abc?chart_limit=40&item_limit=180'),
       axios.get('/api/dashboard/forecast')
     ])
     dataStatus.value = statusRes.data
@@ -376,8 +412,9 @@ onUnmounted(() => {
 .table-card { flex: 2; overflow: hidden; display: flex; flex-direction: column; }
 .table-body { flex: 1; padding: 12px 16px; }
 
-.forecast-row { display: flex; gap: 16px; min-height: 320px; flex-shrink: 0; }
+.forecast-row { display: flex; gap: 16px; min-height: 360px; flex-shrink: 0; }
 .forecast-chart { flex: 2; display: flex; flex-direction: column; overflow: hidden; }
+.forecast-chart .chart-body { min-height: 280px; padding: 10px 12px 16px; }
 .forecast-summary { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
 .forecast-summary-body { flex: 1; padding: 22px; display: flex; flex-direction: column; justify-content: center; }
 .forecast-main-value { font-size: 30px; font-weight: 800; color: var(--text-primary); margin-bottom: 6px; }
@@ -390,24 +427,30 @@ onUnmounted(() => {
 .forecast-insight strong.down { color: #f56c6c; }
 .forecast-insight strong.flat { color: #409eff; }
 
-.abc-row { display: flex; gap: 16px; min-height: 340px; flex-shrink: 0; }
+.abc-row { display: flex; gap: 16px; height: 720px; flex-shrink: 0; }
 .abc-chart { flex: 2; display: flex; flex-direction: column; overflow: hidden; }
+.abc-chart .chart-body { min-height: 0; padding: 10px 12px 14px; }
 .abc-summary { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-.abc-summary-body { flex: 1; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.abc-summary-body { flex: 1; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .abc-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; flex-shrink: 0; }
-.abc-level { border: 1px solid var(--border-light); border-radius: 10px; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--bg-hover); }
+.abc-level { border: 1px solid var(--border-light); border-radius: 10px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--bg-hover); cursor: pointer; transition: all 0.2s; }
+.abc-level:hover { border-color: #409eff; transform: translateY(-1px); }
+.abc-level.active { border-color: #409eff; background: rgba(64, 158, 255, 0.08); box-shadow: 0 6px 14px rgba(64, 158, 255, 0.12); }
 .abc-level strong { font-size: 22px; color: var(--text-primary); line-height: 1; }
 .abc-level span { font-size: 11px; color: var(--text-placeholder); }
 .abc-level .level-name { font-size: 13px; font-weight: 700; }
 .level-a .level-name { color: #10b981; }
 .level-b .level-name { color: #f59e0b; }
 .level-c .level-name { color: #64748b; }
-.abc-products { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.abc-filter-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-primary); font-size: 13px; font-weight: 800; }
+.abc-products { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
 .abc-products::-webkit-scrollbar { width: 3px; }
 .abc-products::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.08); border-radius: 3px; }
 .abc-product { padding: 10px 12px; border: 1px solid var(--border-light); border-radius: 10px; background: var(--bg-card-solid); }
 .abc-product-main { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px; }
 .abc-product-main span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abc-product-stats { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; margin-bottom: 6px; font-size: 12px; color: var(--text-muted); }
+.abc-product-stats span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .abc-product-meta { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--text-placeholder); }
 .abc-empty { text-align: center; color: var(--text-placeholder); font-size: 13px; padding: 28px 0; }
 </style>

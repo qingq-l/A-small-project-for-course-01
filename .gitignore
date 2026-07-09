@@ -1,0 +1,36 @@
+# Local runtime environments
+.conda-envs/
+.conda-pkgs/
+.venv/
+venv/
+
+# Logs and diagnostics
+logs/
+*.log
+gcm-diagnose.log
+
+# Generated outputs
+outputs/
+frontend/dist/
+
+# Dependencies
+frontend/node_modules/
+backend/.venv/
+
+# Python cache and local databases
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.db
+sales_data.db
+memory_data.db
+
+# Local env files
+.env
+backend/.env
+frontend/.env
+
+# Editor/system files
+.vscode/
+.idea/
+.DS_Store

@@ -4,7 +4,7 @@
       <div
         v-for="(option, index) in quickOptions"
         :key="index"
-        class="option-chip"
+        :class="['option-chip', { 'custom-option-chip': option.custom }]"
         @click="$emit('useOption', option.command)"
       >
         <el-icon class="chip-icon"><component :is="option.icon || 'Star'" /></el-icon>
@@ -12,7 +12,7 @@
         <el-icon class="delete-chip-icon" @click.stop="$emit('removeOption', index)"><Close /></el-icon>
       </div>
       <div class="option-chip add-custom-chip" @click="$emit('showAdd')">
-        <el-icon class="chip-icon"><Plus /></el-icon>自定义指令
+        <el-icon class="chip-icon"><Plus /></el-icon>新建自定义
       </div>
     </div>
 
@@ -140,7 +140,9 @@ onBeforeUnmount(() => {
 .quick-options { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 24px 10px 24px; }
 .option-chip { background: var(--chip-bg); border: 1px solid var(--chip-border); border-radius: 20px; padding: 6px 14px; font-size: 13px; color: var(--text-tertiary); font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; transition: all 0.2s; box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
 .option-chip:hover { background: var(--chip-hover-bg); color: #409eff; border-color: #b3d8ff; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(64,158,255,0.1); }
-.add-custom-chip { border-style: dashed !important; color: var(--text-muted) !important; background: transparent !important; }
+.custom-option-chip { border-color: rgba(16, 185, 129, 0.35); color: #059669; background: rgba(16, 185, 129, 0.08); }
+.custom-option-chip .chip-icon { color: #10b981; }
+.add-custom-chip { border-style: dashed !important; border-color: rgba(64, 158, 255, 0.38) !important; color: #409eff !important; background: rgba(64, 158, 255, 0.06) !important; }
 .add-custom-chip:hover { border-color: #409eff !important; color: #409eff !important; background: var(--chip-hover-bg) !important; }
 .chip-icon { font-size: 14px; }
 .delete-chip-icon { margin-left: 4px; font-size: 14px; color: var(--text-placeholder); border-radius: 50%; padding: 2px; transition: all 0.2s; }

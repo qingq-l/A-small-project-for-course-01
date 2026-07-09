@@ -1,7 +1,9 @@
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv()
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings:
@@ -13,6 +15,10 @@ class Settings:
     MEMORY_VECTOR_DIM: int = int(os.getenv("MEMORY_VECTOR_DIM", "128"))
     MEMORY_INIT_MAX_ATTEMPTS: int = int(os.getenv("MEMORY_INIT_MAX_ATTEMPTS", "1"))
     MEMORY_INIT_RETRY_SECONDS: float = float(os.getenv("MEMORY_INIT_RETRY_SECONDS", "2"))
+    DEFAULT_DEMO_DATA_PATH: str = os.getenv(
+        "DEFAULT_DEMO_DATA_PATH",
+        str(PROJECT_ROOT / "realdata" / "online-retail-uci" / "project_ready_sample_5000.csv"),
+    )
     CORS_ORIGINS: list[str] = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
     DEEPSEEK_API_KEY: str = os.getenv("DEEPSEEK_API_KEY", "")
     DEEPSEEK_BASE_URL: str = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")

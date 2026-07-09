@@ -1,0 +1,20 @@
+{
+  "source_file": "realdata\\online-retail-uci\\Online Retail.xlsx",
+  "rows": 541909,
+  "columns": [
+    "InvoiceNo",
+    "StockCode",
+    "Description",
+    "Quantity",
+    "InvoiceDate",
+    "UnitPrice",
+    "CustomerID",
+    "Country",
+    "Amount"
+  ],
+  "date_min": "2010-12-01 08:26:00",
+  "date_max": "2011-12-09 12:50:00",
+  "sample_file": "realdata\\online-retail-uci\\sample_1000.csv",
+  "project_ready_sample": "realdata\\online-retail-uci\\project_ready_sample_5000.csv",
+  "notes": "UCI Online Retail public dataset. UK online retailer transaction data. Amount = Quantity * UnitPrice. project_ready_sample_5000.csv adds lightweight keyword-based categories for this sales-analysis project."
+}

@@ -21,6 +21,14 @@
         <div class="stat-value">{{ stats.dataUpdated }}</div>
         <div class="stat-label">最新日期</div>
       </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.categoryCount }}</div>
+        <div class="stat-label">品类数量</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.dateSpan }}</div>
+        <div class="stat-label">覆盖天数</div>
+      </div>
     </div>
 
     <div class="sidebar-footer">
@@ -46,7 +54,9 @@ const { theme, toggleTheme } = useTheme()
 const stats = reactive({
   totalProducts: '-',
   totalOrders: '-',
-  dataUpdated: '-'
+  dataUpdated: '-',
+  categoryCount: '-',
+  dateSpan: '-'
 })
 
 const fetchStats = async () => {
@@ -56,15 +66,21 @@ const fetchStats = async () => {
       stats.totalProducts = String(data.product_count)
       stats.totalOrders = String(data.total_records)
       stats.dataUpdated = data.latest_date || '-'
+      stats.categoryCount = String(data.category_count ?? 0)
+      stats.dateSpan = data.date_span_days ? `${data.date_span_days}天` : '-'
     } else {
       stats.totalProducts = '0'
       stats.totalOrders = '0'
       stats.dataUpdated = '无数据'
+      stats.categoryCount = '0'
+      stats.dateSpan = '0天'
     }
   } catch {
     stats.totalProducts = '-'
     stats.totalOrders = '-'
     stats.dataUpdated = '-'
+    stats.categoryCount = '-'
+    stats.dateSpan = '-'
   }
 }
 

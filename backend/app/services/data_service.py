@@ -1,5 +1,8 @@
 import random
+import csv
 from datetime import date, timedelta
+from pathlib import Path
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from ..models import SalesRecord
 
@@ -56,15 +59,53 @@ def generate_sample_records(db: Session, count: int = 220) -> int:
     return len(records)
 
 
+def reset_to_default_demo_dataset(db: Session, dataset_path: str) -> int:
+    path = Path(dataset_path)
+    if not path.exists():
+        return 0
+
+    records = []
+    with path.open("r", encoding="utf-8-sig", newline="") as csv_file:
+        reader = csv.DictReader(csv_file)
+        for row in reader:
+            product_name = str(row.get("product_name", "")).strip()
+            if not product_name:
+                continue
+
+            records.append(SalesRecord(
+                date=date.fromisoformat(str(row["date"]).strip()),
+                product_name=product_name,
+                category=str(row.get("category") or "未分类").strip() or "未分类",
+                quantity=int(float(row["quantity"])),
+                amount=float(row["amount"]),
+                unit_price=float(row["unit_price"]),
+            ))
+
+    if not records:
+        return 0
+
+    db.query(SalesRecord).delete()
+    db.add_all(records)
+    db.commit()
+    return len(records)
+
+
 def get_data_status(db: Session) -> dict:
     total = db.query(SalesRecord).count()
     product_count = db.query(SalesRecord.product_name).distinct().count() if total > 0 else 0
-    latest = db.query(SalesRecord.date).order_by(SalesRecord.date.desc()).first() if total > 0 else None
+    category_count = db.query(SalesRecord.category).distinct().count() if total > 0 else 0
+    start_date, end_date = db.query(func.min(SalesRecord.date), func.max(SalesRecord.date)).one() if total > 0 else (None, None)
+    date_span_days = (end_date - start_date).days + 1 if start_date and end_date else 0
     return {
         "loaded": total > 0,
         "total_records": total,
         "product_count": product_count,
-        "latest_date": str(latest[0]) if latest else None,
+        "category_count": category_count,
+        "start_date": str(start_date) if start_date else None,
+        "end_date": str(end_date) if end_date else None,
+        "latest_date": str(end_date) if end_date else None,
+        "date_span_days": date_span_days,
+        "field_count": len(COLUMNS) if total > 0 else 0,
         "columns": COLUMNS if total > 0 else [],
     }
 

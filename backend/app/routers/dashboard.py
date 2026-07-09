@@ -32,8 +32,12 @@ def get_table(limit: int = Query(20, le=100), db: Session = Depends(get_db)):
 
 
 @router.get("/abc")
-def get_abc(db: Session = Depends(get_db)):
-    return analysis.get_abc_analysis(db)
+def get_abc(
+    chart_limit: int = Query(40, ge=5, le=80),
+    item_limit: int = Query(180, ge=20, le=300),
+    db: Session = Depends(get_db),
+):
+    return analysis.get_abc_analysis(db, chart_limit=chart_limit, item_limit=item_limit)
 
 
 @router.get("/forecast")

@@ -3,14 +3,20 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .database import init_db
+from .database import init_db, SessionLocal
 from .services import memory_service
+from .services import data_service
 from .routers import data, dashboard, chat
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    db = SessionLocal()
+    try:
+        data_service.reset_to_default_demo_dataset(db, settings.DEFAULT_DEMO_DATA_PATH)
+    finally:
+        db.close()
     memory_service.initialize_memory_backend()
     yield
 

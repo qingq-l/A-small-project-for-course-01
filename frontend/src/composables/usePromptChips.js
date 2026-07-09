@@ -1,19 +1,39 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 
-export function usePromptChips(storageKey, defaultOptions) {
+export function usePromptChips(storageKey) {
   const quickOptions = ref([])
   const showAddDialog = ref(false)
   const newOption = ref({ label: '', command: '' })
 
+  const persistOptions = () => {
+    localStorage.setItem(storageKey, JSON.stringify(quickOptions.value))
+  }
+
+  const normalizeCustomOption = (item) => ({
+    label: item.label,
+    command: item.command,
+    icon: item.icon || 'EditPen',
+    custom: true
+  })
+
   onMounted(() => {
     const saved = localStorage.getItem(storageKey)
     if (saved) {
-      quickOptions.value = JSON.parse(saved)
+      try {
+        const parsedOptions = JSON.parse(saved)
+        quickOptions.value = Array.isArray(parsedOptions)
+          ? parsedOptions
+            .filter(item => item?.custom && item.label && item.command)
+            .map(normalizeCustomOption)
+          : []
+      } catch {
+        quickOptions.value = []
+      }
     } else {
-      quickOptions.value = [...defaultOptions]
-      localStorage.setItem(storageKey, JSON.stringify(quickOptions.value))
+      quickOptions.value = []
     }
+    persistOptions()
   })
 
   const saveCustomOption = () => {
@@ -21,9 +41,10 @@ export function usePromptChips(storageKey, defaultOptions) {
     quickOptions.value.push({
       label: newOption.value.label,
       command: newOption.value.command,
-      icon: 'Star'
+      icon: 'EditPen',
+      custom: true
     })
-    localStorage.setItem(storageKey, JSON.stringify(quickOptions.value))
+    persistOptions()
     showAddDialog.value = false
     newOption.value = { label: '', command: '' }
     ElMessage.success('快捷指令添加成功！')
@@ -31,7 +52,7 @@ export function usePromptChips(storageKey, defaultOptions) {
 
   const removeOption = (index) => {
     quickOptions.value.splice(index, 1)
-    localStorage.setItem(storageKey, JSON.stringify(quickOptions.value))
+    persistOptions()
   }
 
   return {

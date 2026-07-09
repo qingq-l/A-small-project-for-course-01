@@ -5,19 +5,8 @@
         <el-icon class="header-icon"><Service /></el-icon>
         <span class="header-title">销售数据分析助手</span>
         <el-tag size="small" effect="light" class="status-tag">在线</el-tag>
-        <el-dropdown trigger="click" @command="handleExport" class="export-dropdown">
-          <el-button size="small" text>
-            <el-icon><Download /></el-icon>导出
-          </el-button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="pdf">导出为 PDF</el-dropdown-item>
-              <el-dropdown-item command="image">导出为长图</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-        <el-button size="small" text class="cmd-panel-btn" @click="showCmdPanel = !showCmdPanel">
-          <el-icon><Menu /></el-icon>指令
+        <el-button size="small" type="primary" class="cmd-panel-btn" @click="showCmdPanel = !showCmdPanel">
+          <el-icon><Menu /></el-icon>指令面板
         </el-button>
       </div>
 
@@ -198,51 +187,33 @@
 <script setup>
 import { ref, nextTick } from 'vue'
 import axios from 'axios'
-import { ElMessage } from 'element-plus'
 import ChatInput from '../components/ChatInput.vue'
 import EChart from '../components/EChart.vue'
 import { usePromptChips } from '../composables/usePromptChips'
-import { useReportExport } from '../composables/useReportExport'
 import { buildStreamUrl } from '../utils/api'
+import { prepareCommandDraft, prepareQuickOptionDraft } from '../utils/chatCommandDraft'
 
 const inputQuery = ref('')
 const chatHistoryRef = ref(null)
 const isAiThinking = ref(false)
-const { exporting, exportToPDF, exportToImage } = useReportExport()
-
-const handleExport = async (command) => {
-  const el = chatHistoryRef.value
-  if (!el || messageList.value.length <= 1) return ElMessage.warning('暂无对话内容可导出')
-  const filename = `对话记录_${new Date().toLocaleDateString('zh-CN')}`
-  const success = command === 'pdf'
-    ? await exportToPDF(el, filename)
-    : await exportToImage(el, filename)
-  if (success) ElMessage.success(command === 'pdf' ? 'PDF 导出成功' : '长图导出成功')
-}
-
-const defaultOptions = [
-  { label: '样本总览', command: '请按数据集最新日期汇总当前销售表现', icon: 'Money' },
-  { label: '销量Top5', command: '帮我查看样本最新窗口内销量前5的商品', icon: 'TrendCharts' },
-  { label: '品类占比', command: '各品类的销售额占比是多少？', icon: 'PieChart' },
-  { label: '销量趋势', command: '请分析数据集最新窗口内的整体销量趋势', icon: 'DataLine' },
-  { label: '经营建议', command: '请根据当前销售数据给我经营优化建议', icon: 'Opportunity' },
-  { label: '历史复盘', command: '上次红色盒装口琴是怎么分析的？', icon: 'Clock' }
-]
 
 const { quickOptions, showAddDialog, newOption, saveCustomOption, removeOption } =
-  usePromptChips('salesAnalysisChips_v2', defaultOptions)
+  usePromptChips('salesAnalysisCustomChips_v1')
 
 const messageList = ref([
   {
     role: 'ai',
-    content: '您好！我是销售数据分析助手。当前演示数据可能来自历史真实样本，我会以“数据集最新日期”为基准分析样本窗口，而不是默认按今天计算。除了当前数据分析，我也支持跨会话历史复盘，比如上次怎么分析、最近几次建议是否一致、有没有类似案例。您可以直接输入问题，或点击下方快捷指令开始。'
+    content: '你好，我是经营分析助理。我会先拆解问题，再调用销售分析工具生成图表和结论。当前分析以数据集最新日期为基准，支持热销排行、趋势预测、ABC 分层、异常检测和历史复盘。你可以直接提问，也可以点击“指令面板”选择分析任务。'
   }
 ])
 
 const useQuickOption = (command) => {
   if (isAiThinking.value) return
-  inputQuery.value = command
-  sendMessage()
+  const draft = prepareQuickOptionDraft(command)
+  inputQuery.value = draft.nextInput
+  if (draft.shouldSend) {
+    sendMessage()
+  }
 }
 
 const showCmdPanel = ref(false)
@@ -278,9 +249,12 @@ const quickCommands = [
 
 const useCmdItem = (command) => {
   if (isAiThinking.value) return
-  inputQuery.value = command
-  showCmdPanel.value = false
-  sendMessage()
+  const draft = prepareCommandDraft(command, { closePanel: true })
+  inputQuery.value = draft.nextInput
+  showCmdPanel.value = !draft.shouldClosePanel
+  if (draft.shouldSend) {
+    sendMessage()
+  }
 }
 
 const currentSessionId = ref(null)
@@ -373,7 +347,11 @@ const formatEventContent = (event) => {
   return event.content
 }
 
-const getWebSocketUrl = () => buildStreamUrl(import.meta.env.VITE_API_BASE_URL, window.location.origin)
+const getWebSocketUrl = () => buildStreamUrl(
+  import.meta.env.VITE_API_BASE_URL,
+  window.location.origin,
+  { isDev: import.meta.env.DEV }
+)
 
 const ensureAgentMessage = (msg) => {
   msg.thinking = false
@@ -531,7 +509,6 @@ const scrollToBottom = async () => {
 .header-icon { font-size: 20px; color: var(--text-primary); margin-right: 10px; }
 .header-title { font-size: 16px; font-weight: 800; color: var(--text-primary); letter-spacing: 0.5px; }
 .status-tag { margin-left: auto; border-radius: 12px; font-size: 11px; }
-.export-dropdown { margin-left: 8px; }
 
 .chat-history { flex: 1; padding: 24px; overflow-y: auto; min-height: 0; }
 .chat-history::-webkit-scrollbar { width: 0; }
@@ -609,7 +586,8 @@ const scrollToBottom = async () => {
 .custom-dialog :deep(.el-dialog__header) { margin-bottom: 0; padding-bottom: 20px; border-bottom: 1px solid var(--border-light); }
 .custom-dialog :deep(.el-dialog__title) { font-weight: bold; color: var(--text-primary); }
 
-.cmd-panel-btn { margin-left: 4px; }
+.cmd-panel-btn { margin-left: 10px; border: none; border-radius: 10px; padding: 8px 14px; font-weight: 700; background: linear-gradient(135deg, #409eff 0%, #2563eb 100%); box-shadow: 0 6px 16px rgba(64, 158, 255, 0.22); }
+.cmd-panel-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(64, 158, 255, 0.28); }
 
 .cmd-categories { display: flex; flex-direction: column; gap: 20px; }
 .cmd-category-title { font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 10px; padding-left: 4px; }

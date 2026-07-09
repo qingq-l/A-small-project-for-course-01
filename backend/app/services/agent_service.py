@@ -79,6 +79,31 @@ TOOL_CATALOG = [
 ]
 
 
+PLAN_TITLES = {
+    "sales_summary": "读取销售总览",
+    "ranking": "识别热销商品",
+    "bottom_products": "识别低动销商品",
+    "category_share": "分析品类结构",
+    "sales_trend": "分析销售趋势",
+    "abc_analysis": "执行 ABC 贡献分析",
+    "forecast": "模拟样本后续销售额",
+    "product_profile": "分析单品表现",
+    "history_recall": "检索历史分析记忆",
+    "anomaly_detection": "检测异常波动",
+    "business_recommendation": "生成经营建议",
+}
+
+
+PLAN_CHART_TOOLS = {
+    "ranking": "bar",
+    "category_share": "pie",
+    "sales_trend": "line",
+    "abc_analysis": "pareto",
+    "forecast": "forecast",
+    "product_profile": "product_line",
+}
+
+
 def run_agent(db: Session, query: str, session_id: int | None = None) -> dict:
     adapter = SalesDatabaseAdapter(db)
     events: list[dict] = []
@@ -255,6 +280,14 @@ def run_agent_stream(db: Session, query: str, session_id: int | None = None) -> 
 
 
 def _build_plan(db: Session, query: str) -> list[dict]:
+    llm_plan = llm_service.plan_tool_calls(query=query, tool_catalog=TOOL_CATALOG)
+    normalized_llm_plan = _normalize_llm_plan(llm_plan)
+    if normalized_llm_plan:
+        return normalized_llm_plan
+    return _build_rule_plan(db, query)
+
+
+def _build_rule_plan(db: Session, query: str) -> list[dict]:
     q = query.lower()
     days = _extract_days(q) or 30
     top_n = _extract_top_n(q) or 5
@@ -339,6 +372,40 @@ def _build_plan(db: Session, query: str) -> list[dict]:
     add("sales_summary", "读取销售总览", "先回答销售规模、销量和订单概况。", {"days": days})
     add("sales_trend", "补充趋势观察", "给出全文件时间跨度内的销售额变化趋势。", {}, "line")
     return plan
+
+
+def _normalize_llm_plan(raw_plan: list[dict] | None) -> list[dict] | None:
+    if not raw_plan or not isinstance(raw_plan, list):
+        return None
+
+    normalized_plan: list[dict] = []
+    seen_tools = set()
+
+    for item in raw_plan:
+        if not isinstance(item, dict):
+            return None
+
+        tool_name = str(item.get("tool") or "").strip()
+        if not tool_name or tool_name not in TOOL_SCHEMAS or tool_name in seen_tools:
+            return None
+
+        schema = TOOL_SCHEMAS[tool_name]
+        try:
+            parsed = schema(**(item.get("params") or {}))
+        except Exception:
+            return None
+
+        params = parsed.model_dump() if hasattr(parsed, "model_dump") else parsed.dict()
+        normalized_plan.append({
+            "tool": tool_name,
+            "title": PLAN_TITLES.get(tool_name, tool_name),
+            "reason": str(item.get("reason") or "模型已根据当前问题组织该工具步骤。").strip(),
+            "params": params,
+            "chart_tool": PLAN_CHART_TOOLS.get(tool_name),
+        })
+        seen_tools.add(tool_name)
+
+    return normalized_plan or None
 
 
 def _execute_tool(db: Session, tool_name: str, params: dict) -> dict:
